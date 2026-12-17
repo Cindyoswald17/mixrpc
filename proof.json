@@ -1,0 +1,12 @@
+{
+  "startedAt": "2026-12-17T12:35:04.572Z",
+  "rpc": "https://bsc-testnet-rpc.publicnode.com",
+  "directIp": "104.29.194.34",
+  "mixExitIp": "156.244.31.202",
+  "mixIpStatus": 200,
+  "rpcStatus": 200,
+  "blockNumberHex": "0x8e19c7f",
+  "blockNumber": 149003391,
+  "employerBalanceWei": "0x162e4f5ba57aa00",
+  "finishedAt": "2026-12-17T12:36:22.839Z"
+}

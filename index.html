@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="MixRPC routes read-only BNB Smart Chain testnet RPC through the Nym mixnet so the RPC provider sees a mixnet exit IP, not yours.">
+<title>MixRPC — BNB Chain RPC through the Nym mixnet</title>
+<style>
+:root{--bg:#04100d;--bg2:#071a15;--card:#0a211b;--card2:#0d2a21;--line:#1b4a3e;--line2:#256552;--txt:#f0fff8;--mut:#96beaf;--acc:#34ffaa;--acc2:#0f3;--warn:#ffd166;--err:#ff7a90;--radius:18px}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(900px 500px at 85% -10%,rgba(52,255,170,.14),transparent 60%),radial-gradient(700px 420px at -10% 20%,rgba(52,255,170,.07),transparent 60%),var(--bg);color:var(--txt);line-height:1.55}
+a{color:var(--acc)}main{max-width:1080px;margin:auto;padding:0 20px 72px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;flex-wrap:wrap}
+.logo{font-weight:900;font-size:22px;letter-spacing:-.02em}.logo span{color:var(--acc)}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(13,42,33,.7);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mut)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}.dot.ok{background:var(--acc);box-shadow:0 0 10px var(--acc)}.dot.err{background:var(--err)}.dot.busy{background:var(--warn);animation:pulse 1s infinite alternate}
+@keyframes pulse{from{opacity:.35}to{opacity:1}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.hero{padding:44px 0 8px}.tag{color:var(--acc);font-weight:800;letter-spacing:.14em;font-size:13px}
+h1{font-size:clamp(40px,7vw,74px);line-height:1.02;letter-spacing:-.03em;margin:14px 0}
+h1 em{font-style:normal;color:var(--acc)}.sub{color:var(--mut);font-size:clamp(16px,2.4vw,20px);max-width:760px}
+.badges{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 6px}.badge{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--mut);background:rgba(10,33,27,.6)}.badge b{color:var(--txt)}
+h2{font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;margin:52px 0 6px}.lede{color:var(--mut);max-width:780px;margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:24px 0}
+.card{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:20px;min-width:0}
+.card .k{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.card .v{font-size:clamp(20px,3.4vw,27px);font-weight:800;color:var(--acc);word-break:break-all;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+.card .s{color:var(--mut);font-size:13px}
+.panel{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:24px;margin:24px 0}
+label{display:block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:14px 0 6px}
+input,select{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#061a14;color:var(--txt);font-size:15px;font-family:ui-monospace,Menlo,monospace}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 220px;gap:16px}@media(max-width:640px){.row{grid-template-columns:1fr}}
+button{background:var(--acc);color:#03251a;border:0;padding:15px 28px;border-radius:999px;font-weight:900;font-size:16px;cursor:pointer;margin-top:20px;transition:transform .15s,opacity .15s}
+button:hover:not(:disabled){transform:translateY(-1px)}button:disabled{opacity:.45;cursor:wait}
+button.ghost{background:transparent;color:var(--acc);border:1px solid var(--line2);font-size:14px;padding:10px 20px}
+.alert{border-radius:14px;padding:14px 18px;margin:18px 0;display:none;font-size:15px}
+.alert.show{display:block}.alert.ok{background:rgba(52,255,170,.1);border:1px solid var(--line2);color:#c9ffe8}
+.alert.err{background:rgba(255,122,144,.1);border:1px solid #6e2b3a;color:#ffd7de}
+.alert.warn{background:rgba(255,209,102,.09);border:1px solid #6b5620;color:#ffe9b8}
+pre{background:#030c09;border:1px solid var(--line);border-radius:16px;padding:18px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.6;max-height:420px}
+.coach{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:start}@media(max-width:640px){.coach{grid-template-columns:1fr}}
+.score{font-size:56px;font-weight:900;color:var(--acc);line-height:1;font-variant-numeric:tabular-nums}.score small{font-size:18px;color:var(--mut)}
+.meter{height:10px;border-radius:999px;background:#061a14;border:1px solid var(--line);overflow:hidden;margin:14px 0}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0a8f5f,var(--acc));transition:width .5s}
+.check{list-style:none;padding:0;margin:0}.check li{padding:10px 0;border-bottom:1px solid rgba(27,74,62,.55);display:flex;gap:12px}.check li:last-child{border-bottom:0}
+.check .ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:900;border:1px solid var(--line2);color:var(--mut)}
+.check li.pass .ic{background:rgba(52,255,170,.15);color:var(--acc)}.check li.fail .ic{color:var(--warn);border-color:#6b5620}
+.check b{display:block}.check span{color:var(--mut);font-size:14px}
+.flow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:20px 0;font-size:14px}
+.flow .node{border:1px solid var(--line2);background:var(--card);border-radius:12px;padding:10px 16px;font-weight:700}.flow .arr{color:var(--acc);font-weight:900}
+footer{border-top:1px solid var(--line);margin-top:64px;padding-top:24px;color:var(--mut);font-size:14px}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(3,37,26,.3);border-top-color:#03251a;border-radius:50%;animation:rot .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes rot{to{transform:rotate(360deg)}}
+</style></head>
+<body><main>
+<nav><div class="logo">Mix<span>RPC</span></div>
+<div class="pill" role="status"><span class="dot" id="statusDot"></span><span id="statusText">Bundle loading…</span></div></nav>
+
+<section class="hero">
+<div class="tag">NYM TRACK • BNB CHAIN PRIVACY HACKATHON</div>
+<h1>Your wallet queries.<br>Not your <em>IP address</em>.</h1>
+<p class="sub">Every RPC call normally tells the provider your IP, your address, and when you asked. MixRPC routes read-only BNB Smart Chain testnet RPC through the Nym mixnet with <code>@nymproject/mix-fetch</code>, so the provider sees a mixnet exit IP instead of yours. No wallet connection, no signing, no funds, no mainnet.</p>
+<div class="badges"><span class="badge"><b>Network</b> BSC testnet (chain 97)</span><span class="badge"><b>Transport</b> Nym mixnet · mix-fetch 3.1.2</span><span class="badge"><b>Mode</b> read-only whitelist</span><span class="badge"><b>Keys</b> none, ever</span></div>
+</section>
+
+<h2>1 · IP proof panel</h2>
+<p class="lede">One run fetches your public IP directly, then again through the mixnet, then queries BSC testnet through the same tunnel. If the two IPs differ, the RPC provider cannot see the first one.</p>
+<div class="grid">
+<div class="card"><div class="k">Direct IP (what RPC usually sees)</div><div class="v" id="direct">—</div><div class="s" id="directMeta">Not measured yet</div></div>
+<div class="card"><div class="k">Mixnet exit IP (what RPC sees here)</div><div class="v" id="exit">—</div><div class="s" id="exitMeta">Tunnel not started</div></div>
+<div class="card"><div class="k">BSC testnet block via mixnet</div><div class="v" id="block">—</div><div class="s" id="blockMeta">eth_blockNumber via mixFetch</div></div>
+<div class="card"><div class="k">Balance via mixnet</div><div class="v" id="bal">—</div><div class="s" id="balMeta">eth_getBalance via mixFetch</div></div>
+</div>
+<div class="alert" id="verdict" role="alert"></div>
+
+<h2>2 · Read-only RPC console</h2>
+<p class="lede">Only whitelisted read methods can run — there is no code path for sending transactions. Each step has a clear timeout; a timeout is reported as a timeout, never dressed up as success.</p>
+<div class="panel">
+<div class="row">
+<div><label for="addr">BSC testnet address</label><input id="addr" value="0xa63f99C11D3ADfF1158a1ADd86C83c9BF24fB6a2" spellcheck="false" autocomplete="off"></div>
+<div><label for="method">Extra read method</label><select id="method">
+<option value="eth_chainId">eth_chainId</option>
+<option value="eth_gasPrice">eth_gasPrice</option>
+<option value="eth_blockNumber">eth_blockNumber</option>
+<option value="eth_getTransactionCount">eth_getTransactionCount</option>
+</select></div>
+</div>
+<button id="run" disabled>Loading bundle…</button>
+<button id="copy" class="ghost" type="button">Copy last result JSON</button>
+<div class="alert" id="errorBox" role="alert"></div>
+<label>Last result</label><pre id="result">No run yet. First run builds the Nym tunnel and can take a minute or more — that delay is the mixnet, not a hang.</pre>
+</div>
+
+<h2>3 · Privacy Coach — metadata check</h2>
+<p class="lede">Hiding your IP is one layer. The coach scores what this session still reveals and says plainly what MixRPC does <b>not</b> hide.</p>
+<div class="panel coach">
+<div><div class="score"><span id="score">–</span><small>/100</small></div>
+<div class="meter"><i id="meterFill"></i></div>
+<div class="s" id="scoreNote" style="color:var(--mut);font-size:13px">Run the proof to score this session.</div></div>
+<ul class="check" id="coachList"></ul>
+</div>
+
+<h2>How it works</h2>
+<div class="flow"><span class="node">Your browser</span><span class="arr">→</span><span class="node">Nym mixnet (mix-fetch tunnel)</span><span class="arr">→</span><span class="node">Exit gateway</span><span class="arr">→</span><span class="node">BSC testnet RPC</span></div>
+<p class="lede">The RPC endpoint receives the request from the exit gateway's IP. It still receives the query itself — the address you ask about and the timing — which is why the coach above exists. MixRPC protects network metadata, not on-chain data.</p>
+
+<h2>Live log</h2><pre id="log" aria-live="polite"></pre>
+
+<h2>Published proof (proof.json)</h2>
+<p class="lede">Recorded from a real local run of <code>npm run proof</code>. Re-run it yourself to reproduce; IPs and block height will differ.</p>
+<pre id="proof">Loading proof.json…</pre>
+
+<footer>Honest scope: network-metadata privacy for read-only RPC on BSC testnet. MixRPC does not hide on-chain addresses or amounts, does not anonymise a reused address, never connects a wallet, never signs, and never touches mainnet or funds. Built for the Nym track of the BNB Chain Privacy Hackathon.</footer>
+</main><script src="loader.js"></script></body></html>
