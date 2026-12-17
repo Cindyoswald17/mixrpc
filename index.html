@@ -46,6 +46,18 @@ pre{background:#030c09;border:1px solid var(--line);border-radius:16px;padding:1
 footer{border-top:1px solid var(--line);margin-top:64px;padding-top:24px;color:var(--mut);font-size:14px}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid rgba(3,37,26,.3);border-top-color:#03251a;border-radius:50%;animation:rot .7s linear infinite;vertical-align:-2px;margin-right:8px}
 @keyframes rot{to{transform:rotate(360deg)}}
+.presets{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}button.preset{margin-top:0}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.btnrow button{margin-top:20px}.btnrow button.ghost{margin-top:20px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:10px 8px;border-bottom:1px solid var(--line2)}
+td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:top}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}.muted{color:var(--mut)}
+.tablewrap{overflow-x:auto}.okText{color:#c9ffe8}.errText{color:var(--err)}
+.tag2{border:1px solid var(--line2);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}.tag2.mix{color:var(--acc)}.tag2.direct{color:var(--warn)}
+.barrow{display:grid;grid-template-columns:150px 1fr 90px;gap:14px;align-items:center;margin:14px 0}@media(max-width:640px){.barrow{grid-template-columns:110px 1fr 80px}}
+.barrow .lab{font-weight:700;font-size:14px}.barrow .val{font-variant-numeric:tabular-nums;text-align:right;font-weight:800}
+.track{height:16px;border-radius:999px;background:#061a14;border:1px solid var(--line);overflow:hidden}
+.track i{display:block;height:100%;width:0;transition:width .6s}.track i.direct{background:linear-gradient(90deg,#8a6d1f,var(--warn))}.track i.mix{background:linear-gradient(90deg,#0a8f5f,var(--acc))}
+.arch{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:24px 0}
+.arch .card p{color:var(--mut);font-size:14px;margin:8px 0 0}.arch .card b.t{font-size:16px}
 </style></head>
 <body><main>
 <nav><div class="logo">Mix<span>RPC</span></div>
@@ -68,6 +80,23 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-top:24px;color:v
 </div>
 <div class="alert" id="verdict" role="alert"></div>
 
+<h2>Mixnet connection status</h2>
+<p class="lede">Live session state — tunnel, setup cost, exit IP, and call outcomes. Nothing here is estimated; every value is measured in this tab.</p>
+<div class="grid">
+<div class="card"><div class="k">Tunnel</div><div class="v" id="connTunnel">Not started</div><div class="s" id="connTunnelMeta">Starts on first run</div></div>
+<div class="card"><div class="k">Tunnel setup time</div><div class="v" id="connSetup">—</div><div class="s">One-off cost, counted separately from query latency</div></div>
+<div class="card"><div class="k">Exit IP</div><div class="v" id="connExit">—</div><div class="s" id="connExitMeta">Measured on first run</div></div>
+<div class="card"><div class="k">RPC calls this session</div><div class="v" id="connCalls">0 ok · 0 failed</div><div class="s" id="connCallsMeta">No successful call yet</div></div>
+</div>
+
+<h2>Latency: direct vs mixnet, measured</h2>
+<p class="lede">The same <code>eth_blockNumber</code> call, timed both ways in the same run. Mixnet routing is slower — MixRPC shows the real overhead instead of hiding it.</p>
+<div class="panel">
+<div class="barrow"><span class="lab">Direct RPC</span><div class="track"><i class="direct" id="latDirectBar"></i></div><span class="val" id="latDirect">—</span></div>
+<div class="barrow"><span class="lab">Via Nym mixnet</span><div class="track"><i class="mix" id="latMixBar"></i></div><span class="val" id="latMix">—</span></div>
+<p class="lede" id="latNote" style="margin:12px 0 0">Run the proof to measure both.</p>
+</div>
+
 <h2>2 · Read-only RPC console</h2>
 <p class="lede">Only whitelisted read methods can run — there is no code path for sending transactions. Each step has a clear timeout; a timeout is reported as a timeout, never dressed up as success.</p>
 <div class="panel">
@@ -78,12 +107,30 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-top:24px;color:v
 <option value="eth_gasPrice">eth_gasPrice</option>
 <option value="eth_blockNumber">eth_blockNumber</option>
 <option value="eth_getTransactionCount">eth_getTransactionCount</option>
+<option value="eth_getCode">eth_getCode</option>
+<option value="eth_getBlockByNumber">eth_getBlockByNumber</option>
 </select></div>
 </div>
+<label>One-click presets — BSC testnet, read-only, mixnet only</label>
+<div class="presets" id="presets"></div>
+<div class="btnrow">
 <button id="run" disabled>Loading bundle…</button>
-<button id="copy" class="ghost" type="button">Copy last result JSON</button>
+<button id="exportProof" class="ghost" type="button">Export proof JSON</button>
+<button id="copy" class="ghost" type="button">Copy proof JSON</button>
+</div>
 <div class="alert" id="errorBox" role="alert"></div>
 <label>Last result</label><pre id="result">No run yet. First run builds the Nym tunnel and can take a minute or more — that delay is the mixnet, not a hang.</pre>
+</div>
+
+<h2>Query history (this session)</h2>
+<p class="lede">Every call this tab makes — direct and mixnet, success and failure — with measured latency. History is session-only memory: never uploaded, never persisted, and included in the exported proof only if you export it.</p>
+<div class="panel">
+<div class="tablewrap"><table>
+<thead><tr><th>Time</th><th>Transport</th><th>Method</th><th>Address</th><th>Latency</th><th>Result</th></tr></thead>
+<tbody id="historyBody"><tr><td colspan="6" class="muted">No queries yet this session.</td></tr></tbody>
+</table></div>
+<div class="btnrow"><button id="clearHistory" class="ghost" type="button">Clear history</button>
+<button id="exportProof2" class="ghost" type="button">Export history + proof JSON</button></div>
 </div>
 
 <h2>3 · Privacy Coach — metadata check</h2>
@@ -98,6 +145,14 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-top:24px;color:v
 <h2>How it works</h2>
 <div class="flow"><span class="node">Your browser</span><span class="arr">→</span><span class="node">Nym mixnet (mix-fetch tunnel)</span><span class="arr">→</span><span class="node">Exit gateway</span><span class="arr">→</span><span class="node">BSC testnet RPC</span></div>
 <p class="lede">The RPC endpoint receives the request from the exit gateway's IP. It still receives the query itself — the address you ask about and the timing — which is why the coach above exists. MixRPC protects network metadata, not on-chain data.</p>
+<div class="arch">
+<div class="card"><b class="t">Transport layer</b><p><code>@nymproject/mix-fetch</code> 3.1.2 builds a Nym mixnet tunnel in the browser (WASM). <code>mixFetch()</code> is a drop-in <code>fetch</code> whose requests exit at a gateway IP. Tunnel setup is timed and reported separately from per-query latency.</p></div>
+<div class="card"><b class="t">RPC layer</b><p>JSON-RPC 2.0 POSTs to a public BSC testnet endpoint (chain 97). A seven-method read-only whitelist is the entire callable surface — no signing, no wallet, no transaction path exists in the code.</p></div>
+<div class="card"><b class="t">Measurement layer</b><p>Direct IP, exit IP, direct RPC latency, mixnet RPC latency, and tunnel setup are all measured in-session with <code>performance.now()</code>. The verdict and coach score only rise on measured evidence.</p></div>
+<div class="card"><b class="t">Error taxonomy</b><p>Failures are classified — validation, timeout, HTTP, JSON-RPC, network, offline — each shown with its exact message and a recovery hint. Non-JSON or result-less responses count as failures, never successes.</p></div>
+<div class="card"><b class="t">History &amp; proof</b><p>Session-only in-memory query history (max 50, clearable). Export produces a self-contained proof JSON: IPs, latency, tunnel timing, call counts, last run, and history.</p></div>
+<div class="card"><b class="t">Delivery</b><p>Static GitHub Pages site. The app bundle inlines the Nym WASM, so it ships as size-verified text parts reassembled by <code>loader.js</code> before execution.</p></div>
+</div>
 
 <h2>Live log</h2><pre id="log" aria-live="polite"></pre>
 

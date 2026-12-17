@@ -17,15 +17,34 @@ code path that can send a transaction.
 1. **IP proof panel** — measures your public IP directly, then again through
    the mixnet, and shows both side by side with a plain verdict. If they ever
    match, the UI warns instead of claiming privacy.
-2. **Read-only RPC console** — queries BSC testnet (`eth_blockNumber`,
-   `eth_getBalance`, plus a selectable `eth_chainId` / `eth_gasPrice` /
-   `eth_getTransactionCount`) through `mixFetch`, with address validation,
-   per-step timeouts (15s direct / 180s tunnel setup / 120s mixnet calls),
-   HTTP and JSON-RPC error reporting, latency per call, and a copyable result
-   JSON. A timeout is reported as a timeout — never dressed up as success.
-3. **Privacy Coach** — scores what the session still reveals (query content,
+2. **Mixnet connection status** — live tunnel state, one-off tunnel setup
+   time, exit IP, and per-session call outcomes (ok / failed, last success).
+3. **Measured latency comparison** — the same `eth_blockNumber` call timed
+   directly and through the mixnet in the same run, charted with the real
+   overhead ratio. Tunnel setup is counted separately, never hidden inside
+   query latency.
+4. **Read-only RPC console + presets** — seven whitelisted read methods
+   (`eth_blockNumber`, `eth_chainId`, `eth_gasPrice`, `eth_getBalance`,
+   `eth_getTransactionCount`, `eth_getCode`, `eth_getBlockByNumber`) through
+   `mixFetch`, plus one-click BSC testnet presets (block height, chain ID,
+   gas price, balance, nonce, contract code, latest block). Presets run
+   through the mixnet only and never fall back to a direct call silently.
+   Address validation, per-step timeouts (15s direct IP / 20s direct RPC /
+   180s tunnel setup / 120s mixnet calls), and a classified error taxonomy
+   (validation / timeout / HTTP / JSON-RPC / network / offline) with the
+   exact message and a recovery hint. Non-JSON or result-less responses are
+   failures, never successes.
+5. **Session query history** — every call (direct and mixnet, success and
+   failure) with measured latency, in a table. History is session-only
+   in-memory (max 50, clearable), never uploaded or persisted.
+6. **Proof export** — one click downloads a self-contained proof JSON:
+   direct/exit IPs, IP-proof verdict, tunnel setup time, latency comparison,
+   call counts, last run, and full session history. Also copyable.
+7. **Privacy Coach** — scores what the session still reveals (query content,
    timing, address reuse, browser fingerprint) and only raises the score on
    measured evidence.
+
+Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Architecture
 

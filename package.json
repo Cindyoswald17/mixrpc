@@ -1,12 +1,13 @@
 {
   "name": "mixrpc",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Read-only BNB Smart Chain testnet RPC routed through the Nym mixnet (mix-fetch) so the RPC provider sees a mixnet exit IP, not yours.",
   "main": "index.js",
   "scripts": {
     "proof": "node scripts/proof.mjs",
     "build": "esbuild app/main.js --bundle --minify --format=iife --outfile=bundle.js && node scripts/split-bundle.mjs",
-    "serve": "python3 -m http.server 8000"
+    "serve": "python3 -m http.server 8000",
+    "test": "node scripts/test.mjs"
   },
   "keywords": [
     "nym",
