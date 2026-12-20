@@ -1,7 +1,7 @@
 {
   "name": "mixrpc",
-  "version": "4.0.0",
-  "description": "BNB Chain RPC through the Nym mixnet, fail-closed: read-only testnet (97) + mainnet (56), testnet wallet with locally signed tx broadcast via mixnet, DNS + live websocket over mixnet, CSP egress firewall.",
+  "version": "5.0.0",
+  "description": "BNB Chain RPC through the Nym mixnet, fail-closed: read-only testnet (97) + mainnet (56), testnet wallet with locally signed tx broadcast via mixnet, DNS + live websocket over mixnet, CSP egress firewall recorded in Chromium, attestation registry on testnet, bounded tunnel retry.",
   "main": "index.js",
   "scripts": {
     "proof": "node scripts/proof.mjs",
@@ -11,7 +11,8 @@
     "proof:mainnet": "node scripts/proof-mainnet.mjs",
     "proof:assets": "node scripts/make-proof-assets.mjs",
     "proof:tx": "node scripts/proof-tx.mjs",
-    "proof:transports": "node scripts/proof-transports.mjs"
+    "proof:transports": "node scripts/proof-transports.mjs",
+    "proof:registry": "node scripts/proof-registry.mjs"
   },
   "keywords": [
     "nym",

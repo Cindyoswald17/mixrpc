@@ -1,0 +1,32 @@
+{
+  "kind": "recorded-browser-proof",
+  "note": "Run in a real Chromium browser (Playwright headless) on 20 Dec 2026. The egress self-test button was clicked; the app bundle loaded on demand and the real handler attempted a direct fetch to the mainnet RPC host. The browser blocked it under the page CSP before any network contact: zero requests to the mainnet host were made, the CSP violation appears in the browser console, and the refusal is recorded in the page routing report.",
+  "servedFrom": "local static server (127.0.0.1) serving the exact repo files, because this build environment's egress proxy refuses Chromium connections to github.io. index.html and loader.js served locally are byte-identical to the live site (SHA-256 below, verified against https://cindyoswald17.github.io/mixrpc/ on 20 Dec 2026). CSP behaviour depends only on the document, not the host.",
+  "liveUrl": "https://cindyoswald17.github.io/mixrpc/",
+  "indexHtmlSha256": "5a83b36e1931eb854f10edce4e4e1f7fbc9fac53bc3a70b27fc58f44a6036072",
+  "loaderJsSha256": "94a16783e3a071de328617dcfdc8c674d43937772ae96d87c0a8cfd796aed03d",
+  "browser": "Chromium 159.0.8154.6 (Playwright, headless)",
+  "startedAt": "2026-12-20T06:19:38Z",
+  "finishedAt": "2026-12-20T06:19:54Z",
+  "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.ipify.org https://bsc-testnet-rpc.publicnode.com https://validator.nymtech.net wss: blob: data:; base-uri 'none'; form-action 'none'",
+  "egressResult": "Attempting a direct connection to the mainnet RPC host (must be blocked by CSP)\u2026\nBLOCKED by browser CSP before any network contact: Failed to fetch\nMainnet in MixRPC is reachable only through the mixnet tunnel; the page cannot contact it directly even if its own code tried.",
+  "blocked": true,
+  "consoleCspViolations": [
+    {
+      "type": "error",
+      "text": "Connecting to 'https://bsc-rpc.publicnode.com/' violates the following Content Security Policy directive: \"connect-src 'self' https://api.ipify.org https://bsc-testnet-rpc.publicnode.com https://validator.nymtech.net wss: blob: data:\". The action has been blocked."
+    },
+    {
+      "type": "error",
+      "text": "Fetch API cannot load https://bsc-rpc.publicnode.com/. Refused to connect because it violates the document's Content Security Policy."
+    }
+  ],
+  "mainnetRequestsMade": 0,
+  "failedRequests": [],
+  "routingReportRows": [
+    "06:19:49\thttp://127.0.0.1:8137/ (index.html, loader.js, bundle parts)\tdirect\tStatic page load from GitHub Pages (same origin) \u2014 happens before any tunnel exists",
+    "06:19:49\tproof.json + proof-mainnet.json (same origin)\tdirect\tRecorded static proof snapshots fetched from the same static host",
+    "06:19:51\thttps://bsc-rpc.publicnode.com/\tdirect\tEgress self-test: direct mainnet connection attempt \u2014 blocked by CSP, endpoint not contacted"
+  ],
+  "screenshot": "egress-proof.png (kept with submission materials; binary, not in repo snapshot)"
+}

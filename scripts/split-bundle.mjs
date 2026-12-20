@@ -2,6 +2,7 @@
 // (a single 6.1 MB bundle.js push is rejected with HTTP 413).
 // loader.js fetches the parts, concatenates them, and runs the result.
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const PART_CHARS = 1_600_000;
 const src = readFileSync(new URL("../bundle.js", import.meta.url), "utf8");
@@ -16,5 +17,7 @@ parts.forEach((part, i) => {
   writeFileSync(new URL(name, outDir), part);
   console.log(name, part.length, "chars");
 });
-writeFileSync(new URL("parts.json", outDir), JSON.stringify({ parts: parts.length, chars: src.length }) + "\n");
+const sha256 = createHash("sha256").update(src).digest("hex");
+writeFileSync(new URL("parts.json", outDir), JSON.stringify({ parts: parts.length, chars: src.length, sha256 }) + "\n");
+console.log("sha256", sha256);
 console.log("total", src.length, "chars in", parts.length, "parts");

@@ -1,0 +1,103 @@
+{
+  "kind": "recorded-static-proof",
+  "note": "Measured live when this script ran, then recorded. The burner key was generated in memory for this run only and discarded; it is not in this file.",
+  "startedAt": "2026-12-20T06:21:57.038Z",
+  "testnetRpc": "https://bsc-testnet-rpc.publicnode.com",
+  "testnetChainId": 97,
+  "contractSource": "contracts/MixRPCRegistry.sol (solc 0.8.26, optimizer 200 runs)",
+  "proofFilesHashed": [
+    "proof-tx.json",
+    "proof-mainnet.json",
+    "proof-transports.json",
+    "proof-egress.json"
+  ],
+  "proofHash": "0x0566fbaf58a487dc8d8d3976645d10438be6578e18809d602de6c32368a8c21d",
+  "broadcastTxHash": "0x320bd466ddb4ba35a8a56f7fa64235f31c30539c1e7201ed74f741062e534b50",
+  "exitIp": "128.127.180.172",
+  "exitIpv4": 2155852972,
+  "proves": "This proof bundle hash, broadcast tx hash and mixnet exit IP were committed on BSC testnet by this attester at the recorded timestamp and cannot be quietly rewritten afterwards.",
+  "doesNotProve": "That the proof contents are true. Anyone can attest any hash; verification is re-running the proof. The registry anchors it in time.",
+  "directIp": "104.29.193.196",
+  "attesterAddress": "0x4d52830df09bf2ecd31d5f90557dde4a086a5f33",
+  "fundingAddress": "0xa63f99c11d3adff1158a1add86c83c9bf24fb6a2",
+  "fundingTxHash": "0x91a172acadecd4a5bb6c2cd7a42a5b4fafea8ecbc9f1352285d95861b7e7d8bd",
+  "fundingTransport": "direct (funding step only — not part of the mixnet claim)",
+  "fundingBlock": 149528127,
+  "tunnelSetupMs": 80619,
+  "tunnelAttempts": 1,
+  "mixExitIpNow": "85.17.179.167",
+  "ipProofHoldsNow": true,
+  "deployTxHash": "0xda098b1410fc89c60d15c8cf53c039e3c9876fb043d811cc0f09c888cb5d8d5a",
+  "deployTransport": "Nym mixnet (mixFetch) only — endpoint saw the mixnet exit IP, not the direct IP",
+  "contractAddress": "0x35e66783b331a35c60073543c2b7e11588dad543",
+  "deployBlock": 149528357,
+  "deployGasUsed": 323196,
+  "contractBscscanUrl": "https://testnet.bscscan.com/address/0x35e66783b331a35c60073543c2b7e11588dad543",
+  "deployBscscanUrl": "https://testnet.bscscan.com/tx/0xda098b1410fc89c60d15c8cf53c039e3c9876fb043d811cc0f09c888cb5d8d5a",
+  "attestationDigest": "0xd95e88ea0320da5b55d60cf3ecccf68776b90b3606a714ee2b553c98ddd49631",
+  "attestationSignature": {
+    "v": 27,
+    "r": "0x5c238706cc7c33305c4bc3714d2a9b50090b58c874b9016504352c099b20a4f3",
+    "s": "0x06eafe08768b8d4466a1c0794d7c6e292dc7f69131436ae0ae644b1e1d50f932"
+  },
+  "attestTxHash": "0x2f5a447aaee789e491d961898b61c115e2657e2d80c2a6c0fab30291c38dc39d",
+  "attestTransport": "Nym mixnet (mixFetch) only — endpoint saw the mixnet exit IP, not the direct IP",
+  "attestBlock": 149528362,
+  "attestGasUsed": 141314,
+  "attestBscscanUrl": "https://testnet.bscscan.com/tx/0x2f5a447aaee789e491d961898b61c115e2657e2d80c2a6c0fab30291c38dc39d",
+  "verify_rpc1": {
+    "codePresent": true,
+    "count": 1,
+    "entry": {
+      "attester": "0x4d52830df09bf2ecd31d5f90557dde4a086a5f33",
+      "proofHash": "0x0566fbaf58a487dc8d8d3976645d10438be6578e18809d602de6c32368a8c21d",
+      "broadcastTxHash": "0x320bd466ddb4ba35a8a56f7fa64235f31c30539c1e7201ed74f741062e534b50",
+      "exitIp": "128.127.180.172",
+      "timestamp": 1797747826
+    },
+    "entryMatches": true,
+    "attestReceiptOk": true
+  },
+  "verify_rpc2": {
+    "codePresent": true,
+    "count": 1,
+    "entry": {
+      "attester": "0x4d52830df09bf2ecd31d5f90557dde4a086a5f33",
+      "proofHash": "0x0566fbaf58a487dc8d8d3976645d10438be6578e18809d602de6c32368a8c21d",
+      "broadcastTxHash": "0x320bd466ddb4ba35a8a56f7fa64235f31c30539c1e7201ed74f741062e534b50",
+      "exitIp": "128.127.180.172",
+      "timestamp": 1797747826
+    },
+    "entryMatches": true,
+    "attestReceiptOk": true
+  },
+  "routingReport": [
+    {
+      "destination": "https://api.ipify.org?format=json",
+      "transport": "direct",
+      "purpose": "direct-IP comparison (intentional, labelled)"
+    },
+    {
+      "destination": "https://bsc-testnet-rpc.publicnode.com",
+      "transport": "direct",
+      "purpose": "funding transfer to burner (labelled, not part of mixnet claim)"
+    },
+    {
+      "destination": "https://api.ipify.org?format=json",
+      "transport": "mixnet",
+      "purpose": "mixnet exit-IP measurement"
+    },
+    {
+      "destination": "https://bsc-testnet-rpc.publicnode.com",
+      "transport": "mixnet",
+      "purpose": "registry deploy + attest eth_sendRawTransaction broadcast, receipt polling (chain 97)"
+    },
+    {
+      "destination": "https://bsc-testnet-rpc.publicnode.com + https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "transport": "direct",
+      "purpose": "independent verification reads (eth_getCode, count, attestations[0], receipt) on two RPCs"
+    }
+  ],
+  "mainnetTouched": false,
+  "finishedAt": "2026-12-20T06:23:50.067Z"
+}

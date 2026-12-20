@@ -188,14 +188,26 @@ export function signTestnetTx({ chainId, nonce, gasPrice, gasLimit, to, value, d
   if (chainId !== TESTNET_CHAIN_ID) {
     throw new Error(`REFUSED: MixRPC signs testnet (chain 97) transactions only. Chain ${chainId} signing is not supported; mainnet stays read-only. Nothing was signed.`);
   }
-  if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error('Invalid recipient address. Nothing was signed.');
+  // to === null/'' means contract creation (registry deploy, testnet only).
+  const isCreate = to === null || to === '' || to === undefined;
+  if (!isCreate && !/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error('Invalid recipient address. Nothing was signed.');
+  if (isCreate && (!data || data === '0x')) throw new Error('Contract creation needs init code. Nothing was signed.');
   const fields = [
     BigInt(nonce), BigInt(gasPrice), BigInt(gasLimit),
-    hexToBytes(to), BigInt(value), hexToBytes(data),
+    isCreate ? new Uint8Array(0) : hexToBytes(to), BigInt(value), hexToBytes(data),
   ];
   const signingPayload = rlpEncode([...fields, BigInt(chainId), 0n, 0n]);
   const { r, s, recovery } = signHash(keccak256(signingPayload), privBytes);
   const v = BigInt(chainId) * 2n + 35n + BigInt(recovery);
   const raw = rlpEncode([...fields, v, r, s]);
   return { rawTx: bytesToHex(raw), txHash: bytesToHex(keccak256(raw)), v: Number(v) };
+}
+
+// Sign a 32-byte digest with the burner key (EIP-191 style attestation
+// signature for the registry contract). Returns {v, r, s} hex for ecrecover.
+export function signDigest(digestBytes, privBytes) {
+  if (digestBytes.length !== 32) throw new Error('Digest must be 32 bytes.');
+  const { r, s, recovery } = signHash(digestBytes, privBytes);
+  const pad = (n) => '0x' + n.toString(16).padStart(64, '0');
+  return { v: 27 + recovery, r: pad(r), s: pad(s) };
 }

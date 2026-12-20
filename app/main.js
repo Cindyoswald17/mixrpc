@@ -2,8 +2,9 @@ import { setupMixTunnel, mixFetch } from '@nymproject/mix-fetch';
 import { mixDNS } from '@nymproject/mix-dns';
 import { MixWebSocket } from '@nymproject/mix-websocket';
 import { generateBurnerKey, addressFromPrivateKey, signTestnetTx } from './txcore.js';
+import { withRetry, TUNNEL_RETRY } from './retry.js';
 
-// MixRPC v3 — read-only BNB Smart Chain RPC (testnet chain 97 AND mainnet
+// MixRPC v5 — read-only BNB Smart Chain RPC (testnet chain 97 AND mainnet
 // chain 56) through the Nym mixnet, FAIL-CLOSED: if the mixnet tunnel cannot
 // be established, mixnet queries are refused with a clear message and are
 // NEVER retried over a direct connection. The mainnet endpoint is only ever
@@ -61,7 +62,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   ready: false, running: false, last: null, directIp: null, exitIp: null,
   history: [], latency: { directMs: null, mixMs: null, measuredAt: null },
-  stats: { ok: 0, failed: 0, tunnelSetupMs: null, tunnelSince: null, lastSuccessAt: null, lastError: null },
+  stats: { ok: 0, failed: 0, tunnelSetupMs: null, tunnelSince: null, tunnelAttempts: 0, lastSuccessAt: null, lastError: null },
   routing: [],
 };
 const stamp = () => new Date().toLocaleTimeString('en-GB');
@@ -152,8 +153,9 @@ function renderHistory() {
 function renderConn() {
   $('connTunnel').textContent = state.ready ? 'Connected' : 'Not started';
   $('connTunnelMeta').textContent = state.ready
-    ? 'Since ' + new Date(state.stats.tunnelSince).toLocaleTimeString('en-GB')
-    : 'Starts on first run';
+    ? 'Since ' + new Date(state.stats.tunnelSince).toLocaleTimeString('en-GB') +
+      (state.stats.tunnelAttempts > 1 ? ` · ${state.stats.tunnelAttempts} attempts` : '')
+    : (state.stats.tunnelAttempts ? `Last setup: ${state.stats.tunnelAttempts} attempt(s), fail-closed` : 'Starts on first run');
   $('connSetup').textContent = fmtMs(state.stats.tunnelSetupMs);
   $('connExit').textContent = state.exitIp || '—';
   $('connExitMeta').textContent = state.exitIp ? 'What the RPC provider sees' : 'Measured on first run';
@@ -233,18 +235,36 @@ async function rpcCall(transport, method, addr, networkKey = 'testnet') {
   }
 }
 
+let tunnelPromise = null;
 async function ensureTunnel() {
   if (state.ready) return;
+  if (tunnelPromise) return tunnelPromise; // concurrent callers share one setup
+  tunnelPromise = (async () => {
   log('Setting up Nym mix tunnel — first run can take a minute or more…');
   setStatus('busy', 'Building Nym tunnel…');
   const started = performance.now();
   try {
-    await withTimeout(setupMixTunnel(), TIMEOUTS.tunnel, 'Tunnel setup');
+    // Bounded retry with backoff: gateway setup occasionally fails, then
+    // succeeds. Retrying the tunnel stays fail-closed — withRetry only ever
+    // re-invokes setupMixTunnel; there is no direct fallback to retry with.
+    const { attemptsUsed } = await withRetry(
+      () => withTimeout(setupMixTunnel(), TIMEOUTS.tunnel, 'Tunnel setup'),
+      { ...TUNNEL_RETRY, onRetry: ({ attempt, attempts, delayMs, error }) => {
+          state.stats.tunnelAttempts = attempt;
+          setStatus('busy', `Tunnel attempt ${attempt}/${attempts} failed — retrying in ${Math.round(delayMs / 1000)}s (fail-closed, no direct fallback)…`);
+          log(`Tunnel attempt ${attempt}/${attempts} failed (${error && error.message ? error.message : String(error)}). Retrying in ${Math.round(delayMs / 1000)}s — still mixnet-only, no direct fallback.`);
+          recordRouting('Nym mixnet infrastructure (gateways/mix nodes chosen by the mix-fetch SDK)', 'mixnet',
+            `Tunnel setup attempt ${attempt}/${attempts} FAILED — retrying after backoff`, 'fail-closed: no direct fallback');
+          renderConn();
+        } });
+    state.stats.tunnelAttempts = attemptsUsed;
+    if (attemptsUsed > 1) log(`Tunnel established on attempt ${attemptsUsed}/${TUNNEL_RETRY.attempts}.`);
   } catch (e) {
     state.ready = false;
+    state.stats.tunnelAttempts = e.attemptsUsed || TUNNEL_RETRY.attempts;
     recordRouting('Nym mixnet infrastructure (gateways/mix nodes chosen by the mix-fetch SDK)', 'mixnet',
-      'Tunnel setup FAILED', 'fail-closed: query refused, no direct fallback');
-    throw new Error('FAIL-CLOSED: mixnet tunnel setup failed (' + (e && e.message ? e.message : String(e)) +
+      'Tunnel setup FAILED after ' + state.stats.tunnelAttempts + ' attempts', 'fail-closed: query refused, no direct fallback');
+    throw new Error('FAIL-CLOSED: mixnet tunnel setup failed after ' + state.stats.tunnelAttempts + ' attempts (' + (e && e.message ? e.message : String(e)) +
       '). Query refused — no direct fallback was attempted and the RPC endpoint was not contacted. ' +
       'Check your connection and retry; retrying is safe, every call here is read-only.');
   }
@@ -253,8 +273,10 @@ async function ensureTunnel() {
   state.ready = true;
   state.stats.tunnelSetupMs = Math.round(performance.now() - started);
   state.stats.tunnelSince = new Date().toISOString();
-  log(`Tunnel ready in ${fmtMs(state.stats.tunnelSetupMs)}.`);
+  log(`Tunnel ready in ${fmtMs(state.stats.tunnelSetupMs)} (${state.stats.tunnelAttempts} attempt${state.stats.tunnelAttempts === 1 ? '' : 's'}).`);
   renderConn();
+  })().finally(() => { tunnelPromise = null; });
+  return tunnelPromise;
 }
 
 function validAddress(addr) { return /^0x[0-9a-fA-F]{40}$/.test(addr); }
@@ -285,7 +307,7 @@ async function run() {
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>Running…';
   setStatus('busy', 'Running proof…');
-  const out = { app: 'MixRPC', version: 3, startedAt: new Date().toISOString(), rpc: RPC, chainId: CHAIN_ID, address: addr };
+  const out = { app: 'MixRPC', version: 5, startedAt: new Date().toISOString(), rpc: RPC, chainId: CHAIN_ID, address: addr };
   try {
     log('Measuring direct IP (plain fetch, no mixnet)…');
     recordRouting(IP_ECHO, 'direct', 'Direct-IP comparison (intentional, labelled — reveals your IP to the echo service only)');
@@ -460,11 +482,11 @@ async function runNetQuery() {
 // ---------- proof export -------------------------------------------------------
 function buildProof() {
   return {
-    app: 'MixRPC', version: 3, exportedAt: new Date().toISOString(),
+    app: 'MixRPC', version: 5, exportedAt: new Date().toISOString(),
     rpc: RPC, chainId: CHAIN_ID,
     directIp: state.directIp, mixExitIp: state.exitIp,
     ipProofHolds: !!(state.directIp && state.exitIp && state.directIp !== state.exitIp),
-    tunnelSetupMs: state.stats.tunnelSetupMs, tunnelSince: state.stats.tunnelSince,
+    tunnelSetupMs: state.stats.tunnelSetupMs, tunnelSince: state.stats.tunnelSince, tunnelAttempts: state.stats.tunnelAttempts,
     latency: { ...state.latency },
     calls: { ok: state.stats.ok, failed: state.stats.failed },
     lastRun: state.last,
@@ -622,7 +644,7 @@ $('run').disabled = false;
 $('run').textContent = 'Run mixnet proof';
 setStatus('', 'Ready — tunnel starts on first run');
 window.__mixrpcReady = true;
-log('App bundle v4 loaded (mainnet read-only via mixnet; testnet wallet/tx/DNS/websocket via mixnet; fail-closed)' + (window.__mixrpcBundleLoadMs ? ' in ' + fmtMs(window.__mixrpcBundleLoadMs) : '') + '. Tunnel starts on first run.');
+log('App bundle v5 loaded (mainnet read-only via mixnet; testnet wallet/tx/DNS/websocket via mixnet; fail-closed)' + (window.__mixrpcBundleLoadMs ? ' in ' + fmtMs(window.__mixrpcBundleLoadMs) : '') + '. Tunnel starts on first run.');
 renderCoach(); renderConn(); renderHistory(); renderLatency();
 
 // ---------- wallet + testnet transaction broadcast via mixnet --------------

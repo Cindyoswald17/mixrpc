@@ -23,7 +23,9 @@ E reproduce/download).
 readable with no JavaScript and no tunnel. Recorded values, not a live
 measurement. Downloadable evidence: [`proof-report.json`](proof-report.json),
 [`proof-report.md`](proof-report.md), [`proof-mainnet.json`](proof-mainnet.json),
-[`proof.json`](proof.json), [`proof-tx.json`](proof-tx.json), [`proof-transports.json`](proof-transports.json).*
+[`proof.json`](proof.json), [`proof-tx.json`](proof-tx.json), [`proof-transports.json`](proof-transports.json),
+[`proof-egress.json`](proof-egress.json),
+[`proof-registry.json`](proof-registry.json)).*
 Wallet connect and transaction broadcast exist on **BSC testnet only**:
 injected wallets cannot sign without broadcasting over their own direct
 RPC, so MixRPC generates a burner testnet key in tab memory, signs locally
@@ -101,16 +103,28 @@ Browser (index.html + loader.js)
                           └─ BSC mainnet RPC (chain 56, read-only, mixnet-only)
 ```
 
-- `app/main.js` — all app logic: tunnel lifecycle, timeout wrapper, read-only
-  method whitelist, Privacy Coach, loading/error/success states.
+- `app/main.js` — all app logic: tunnel lifecycle (bounded retry with
+  backoff, fail-closed), timeout wrapper, read-only method whitelist,
+  wallet/tx/DNS/websocket panels, Privacy Coach, loading/error states.
+- `app/retry.js` — bounded tunnel-setup retry (3 attempts, 2 s/5 s backoff).
+  Only ever re-invokes tunnel setup; no direct fallback exists in it.
+- `app/txcore.js` — dependency-free keccak/secp256k1/RLP testnet signing;
+  refuses every chain except 97, including contract creation.
+- `contracts/MixRPCRegistry.sol` — attestation registry (see below).
 - `loader.js` — loads the bundle parts **on demand** (click Run / network
-  panel / export, or scroll the console into view), verifies total size
-  against `bundle/parts.json`, then runs the reassembled bundle. The
+  panel / export, or scroll the console into view), caches them in Cache
+  Storage keyed by bundle SHA-256, verifies size + SHA-256 against
+  `bundle/parts.json`, then runs the reassembled bundle. The
   single-file bundle inlines the Nym WASM and is too large for one GitHub
   push through the connector (HTTP 413), hence the split.
 - `scripts/make-proof-assets.mjs` — regenerates `proof.svg`,
   `proof-report.json` and `proof-report.md` from the recorded proofs.
 - `scripts/proof.mjs` — headless Node testnet proof (same calls, no browser).
+- `scripts/proof-tx.mjs` — burner testnet tx broadcast via mixnet → `proof-tx.json`.
+- `scripts/proof-transports.mjs` — DNS + websocket via mixnet → `proof-transports.json`.
+- `scripts/proof-registry.mjs` — deploy + attest MixRPCRegistry via mixnet
+  broadcast → `proof-registry.json` (bytecode compiled from
+  `contracts/MixRPCRegistry.sol`, solc 0.8.26, optimizer 200).
 - `scripts/proof-mainnet.mjs` — headless Node mainnet-via-mixnet proof +
   fail-closed demonstration → `proof-mainnet.json`.
 - `scripts/split-bundle.mjs` — splits `bundle.js` into ~1.6M-char parts.
@@ -127,6 +141,9 @@ Locally:
 npm install
 npm run proof        # headless testnet proof → writes proof.json
 npm run proof:mainnet  # headless mainnet-via-mixnet + fail-closed proof
+npm run proof:tx       # burner testnet tx broadcast via mixnet
+npm run proof:transports # DNS + websocket via mixnet
+npm run proof:registry # deploy + attest registry via mixnet broadcast
 npm run proof:assets   # regenerate proof.svg + proof-report.json/.md
 npm test               # offline checks (whitelist, fail-closed guards, assets)
 npm run build        # esbuild bundle + split into bundle/part-*.txt
@@ -169,12 +186,40 @@ Reproduce with `npm run proof:mainnet`.
 | | Before | After |
 |---|---|---|
 | Initial page load | index + loader + full bundle eagerly | index + loader only (~13.5 KB gzip); static proof readable immediately |
-| Bundle | 18,469,347 raw chars at measurement time (18,471,707 now), 12 parts, 6,578,930 gzip bytes on the wire, 6.31 s wall fetched in parallel from the build VM | Same bundle, loaded on demand; your load time is shown in the live log and exported proof |
+| Bundle | 18,486,119 raw chars, 12 parts, 6,503,997 gzip bytes | 18,487,889 raw, 6,504,558 gzip (retry module added); loaded on demand |
+| Repeat load | Full bundle re-downloaded (Pages cache is 600 s) | Cache Storage keyed by bundle SHA-256: measured in Chromium, repeat load downloaded **0 bundle bytes** (12 part responses → 0), bundle load 3.96 s → 1.89 s locally |
 
-The bundle is dominated by the inlined Nym WASM. gzip+base64 re-encoding was
-measured (~8.66 MB wire) and rejected — plain gzip of the parts (~6.50 MB)
-is smaller. Trimming initial load, not pretending the WASM is small, is the
+Composition (esbuild metafile): `@nymproject/mix-tunnel` (base64-inlined
+WASM worker) is 18,457,180 bytes — 99.8% of the bundle. All app code plus
+mix-fetch/mix-dns/mix-websocket wrappers are under 65 KB combined, so
+splitting panels into lazy chunks could save at most ~0.1% of wire size
+while risking a second tunnel copy; measured and rejected. gzip+base64
+re-encoding was also measured (~8.66 MB wire) and rejected. On-demand load
+plus verified local caching, not pretending the WASM is small, is the
 honest win.
+
+### Egress firewall — recorded in a real browser (20 Dec 2026)
+
+[`proof-egress.json`](proof-egress.json): the self-test button was clicked
+in Chromium (Playwright headless); the direct fetch to the mainnet RPC host
+was **blocked by CSP before any network contact** — 0 requests to the
+mainnet host, CSP violation in the browser console, refusal recorded in
+the routing report. Served from a local static server with files
+byte-identical to the live site (SHA-256 in the proof file), because the
+build environment proxy refuses Chromium connections to github.io; CSP
+behaviour depends only on the document.
+
+### Attestation registry (20 Dec 2026)
+
+[`proof-registry.json`](proof-registry.json): MixRPCRegistry deployed at
+[`0x35e66783b331a35c60073543c2b7e11588dad543`](https://testnet.bscscan.com/address/0x35e66783b331a35c60073543c2b7e11588dad543)
+(block 149,528,357) and one attestation recorded
+([tx](https://testnet.bscscan.com/tx/0x2f5a447aaee789e491d961898b61c115e2657e2d80c2a6c0fab30291c38dc39d),
+block 149,528,362), both broadcast through the mixnet; entry verified
+identical on two RPCs. It anchors the proof bundle hash
+`0x0566fbaf…a8c21d`, the broadcast tx hash and the mixnet exit IP in time.
+It does **not** prove the proof contents are true — anyone can attest any
+hash; re-running the proof is the verification.
 
 ## Honest limitations
 
@@ -189,13 +234,18 @@ honest win.
 - **Mainnet read-only, testnet write via mixnet, fail-closed.** BSC testnet (chain 97) and BSC
   mainnet (chain 56) public reads only, both through the mixnet. If the
   tunnel fails, queries are refused — never silently retried direct.
-  Whitelisted read methods only. No wallet, no signing, no transaction, no
-  spend on any network. Direct contacts that do exist (static page load,
+  Whitelisted read methods on both networks; wallet connect and locally
+  signed transaction broadcast on testnet only, through the mixnet.
+  Mainnet signing is refused in code. No real funds anywhere. Direct contacts that do exist (static page load,
   direct-IP comparison, testnet direct latency baseline) are labelled in the
   routing report.
 - **Fail-closed tests prove this app's code paths refuse** — they cannot
   prove a modified copy of the page would. Recorded proof values are a
   snapshot from the run date, not a live measurement for later visitors.
+- **Tunnel setup can fail and retry.** Gateway setup occasionally fails
+  (observed in recorded runs); MixRPC retries tunnel setup up to 3 times
+  with backoff and shows the attempt live. Exhausted retries refuse the
+  query — there is never a direct fallback.
 - **Latency is real.** Mixnet routing is slower than direct RPC, especially
   tunnel setup on first run. Timeouts are explicit in the UI.
 - **Timeouts stop waiting, not the request.** `mixFetch` exposes no reliable

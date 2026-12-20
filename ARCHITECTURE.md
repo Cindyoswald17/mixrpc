@@ -102,3 +102,19 @@ connection.
   is RPC/DNS/websocket through the mixnet only, fail-closed; the only write path is a locally signed BSC testnet (97) transaction broadcast via mixnet, mainnet signing refused in app/txcore.js and direct mainnet connections blocked by CSP connect-src.
 - Address reuse remains linkable by query content even with the IP hidden;
   the Privacy Coach says so in the UI.
+
+## v5 additions (20 Dec 2026)
+
+- **Egress self-test recorded in Chromium** (`proof-egress.json`): direct
+  mainnet fetch blocked by CSP before network contact, 0 requests, console
+  CSP violation, refusal in routing report.
+- **Attestation registry** (`contracts/MixRPCRegistry.sol`,
+  `proof-registry.json`): deploy + attest broadcast via mixnet on BSC
+  testnet; ecrecover-checked signature; anchors proof hash in time, does
+  not prove proof contents.
+- **Tunnel retry** (`app/retry.js`): bounded backoff (3 attempts, 2 s/5 s),
+  live UI status, fail-closed; retry helper has no direct code path.
+- **Bundle cache** (`loader.js`): Cache Storage keyed by bundle SHA-256,
+  integrity verified before execution; repeat load measured at 0 bundle
+  bytes downloaded. Bundle is 99.8% shared mix-tunnel WASM, so panel code
+  splitting was measured (~0.1% saving) and rejected.

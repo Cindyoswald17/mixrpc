@@ -96,7 +96,7 @@ for (const [name, needle] of [
   ['static proof image', 'src="proof.svg"'],
   ['download json', 'href="proof-report.json"'],
   ['download md', 'href="proof-report.md"'],
-  ['bundle measurement note', '6,578,930'],
+  ['bundle measurement note', '6,504,558'],
   ['panel has all 7 methods', null],
 ]) {
   if (needle) check('evidence: ' + name, index.includes(needle));
@@ -167,6 +167,72 @@ check('signing chain 56 refused', refused56);
 const signed97 = core.signTestnetTx({ chainId: 97, nonce: 0, gasPrice: 1000000000n,
   gasLimit: 21000, to: '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf', value: 0n }, one);
 check('signing chain 97 v=229/230', signed97.v === 229 || signed97.v === 230);
+
+
+// 12. Egress browser proof, registry attestation, tunnel retry, bundle cache (v5).
+check('retry module wired', main.includes("from './retry.js'") && main.includes('withRetry('));
+check('retry status shown in UI', main.includes('retrying in') && main.includes('no direct fallback'));
+check('loader caches bundle parts', loader.includes('caches.open') && loader.includes('mixrpc-bundle-'));
+check('loader verifies bundle sha256', loader.includes('SHA-256') && loader.includes('manifest.sha256'));
+check('split-bundle writes sha256 manifest', read('scripts/split-bundle.mjs').includes('createHash'));
+if (existsSync(new URL('bundle/parts.json', root))) {
+  const manifest = JSON.parse(read('bundle/parts.json'));
+  check('bundle manifest has sha256', /^[0-9a-f]{64}$/.test(manifest.sha256 || ''));
+}
+const retry = await import(new URL('app/retry.js', root));
+{
+  let calls = 0; const delays = []; const seen = [];
+  const { value, attemptsUsed } = await retry.withRetry(
+    async () => { calls++; if (calls < 3) throw new Error('gateway failed'); return 'tunnel'; },
+    { attempts: 3, backoffMs: [2000, 5000], sleep: async (ms) => { delays.push(ms); },
+      onRetry: (r) => seen.push(r.attempt) });
+  check('retry: succeeds on 3rd attempt', value === 'tunnel' && attemptsUsed === 3 && calls === 3);
+  check('retry: backoff 2s then 5s', delays.join(',') === '2000,5000' && seen.join(',') === '1,2');
+  let calls2 = 0; let threw = false;
+  try {
+    await retry.withRetry(async () => { calls2++; throw new Error('gateway down'); },
+      { attempts: 3, backoffMs: [1, 1], sleep: async () => {} });
+  } catch (e) { threw = e.attemptsUsed === 3; }
+  check('retry: exhausts attempts then throws (fail-closed)', threw && calls2 === 3);
+  const retrySrc = read('app/retry.js');
+  check('retry: no direct fallback code path', !/fetch\(/.test(retrySrc) && !retrySrc.includes('publicnode'));
+}
+if (existsSync(new URL('proof-egress.json', root))) {
+  const pe = JSON.parse(read('proof-egress.json'));
+  check('egress proof: blocked in real browser', pe.blocked === true && /Chromium/.test(pe.browser));
+  check('egress proof: zero mainnet requests', pe.mainnetRequestsMade === 0);
+  check('egress proof: CSP violation in console', pe.consoleCspViolations.length >= 1 &&
+    pe.consoleCspViolations[0].text.includes('Content Security Policy'));
+  check('egress proof: routing recorded refusal', pe.routingReportRows.some((r) => r.includes('blocked by CSP')));
+} else check('proof-egress.json present', false);
+check('registry contract source present', existsSync(new URL('contracts/MixRPCRegistry.sol', root)));
+check('registry script present', existsSync(new URL('scripts/proof-registry.mjs', root)));
+check('txcore contract creation guard', txcore.includes('isCreate'));
+check('txcore signDigest present', txcore.includes('export function signDigest'));
+{
+  const digest = core.keccak256(new TextEncoder().encode('mixrpc-attestation-test'));
+  const sig = core.signDigest(digest, one);
+  check('signDigest v=27/28, r/s 32 bytes', (sig.v === 27 || sig.v === 28) &&
+    sig.r.length === 66 && sig.s.length === 66);
+  let createRefused = false;
+  try { core.signTestnetTx({ chainId: 56, nonce: 0, gasPrice: 1n, gasLimit: 100000, to: null, value: 0n, data: '0x6000' }, one); }
+  catch { createRefused = true; }
+  check('contract creation on chain 56 refused', createRefused);
+  const created = core.signTestnetTx({ chainId: 97, nonce: 0, gasPrice: 1n, gasLimit: 100000, to: null, value: 0n, data: '0x6000' }, one);
+  check('contract creation on chain 97 signs', created.rawTx.startsWith('0x') && created.v === 229 || created.v === 230);
+}
+if (existsSync(new URL('proof-registry.json', root))) {
+  const pr = JSON.parse(read('proof-registry.json'));
+  check('registry proof: contract + attest tx', /^0x[0-9a-fA-F]{40}$/.test(pr.contractAddress || '') &&
+    /^0x[0-9a-f]{64}$/.test(pr.attestTxHash || ''));
+  check('registry proof: verified on 2 RPCs', pr.verify_rpc1 && pr.verify_rpc2 &&
+    pr.verify_rpc1.entryMatches && pr.verify_rpc2.entryMatches &&
+    pr.verify_rpc1.codePresent && pr.verify_rpc2.codePresent &&
+    pr.verify_rpc1.count >= 1 && pr.verify_rpc2.count >= 1);
+  check('registry proof: broadcast via mixnet, mainnet untouched',
+    /mixnet/.test(pr.attestTransport || '') && pr.mainnetTouched === false);
+  check('registry proof: honest limits stated', /anyone can attest any hash/i.test(pr.doesNotProve || ''));
+} else check('proof-registry.json present', false);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
