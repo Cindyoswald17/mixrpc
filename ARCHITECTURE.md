@@ -1,9 +1,11 @@
 # MixRPC architecture
 
-MixRPC routes **read-only BNB Smart Chain testnet RPC** through the
-[Nym mixnet](https://nym.com) so the RPC provider sees a mixnet exit IP
-instead of the user's IP. It is a static browser app: no backend, no wallet,
-no signing, no mainnet, no funds.
+MixRPC routes **read-only BNB Smart Chain RPC — testnet (chain 97) and
+mainnet (chain 56)** — through the [Nym mixnet](https://nym.com) so the RPC
+provider sees a mixnet exit IP instead of the user's IP. It is a static
+browser app: no backend, no wallet, no signing, no funds, and **fail-closed**:
+tunnel failure refuses the query instead of falling back to a direct
+connection.
 
 ## Layers
 
@@ -27,8 +29,8 @@ no signing, no mainnet, no funds.
                │                          │
         IP echo service          Nym mixnet → exit gateway
         (comparison only)                  │
-                                  BSC testnet RPC (chain 97)
-                                  public endpoint, read-only
+                                  BSC testnet (97) + mainnet (56) RPC
+                                  public endpoints, read-only, mixnet-only
 ```
 
 ## Design decisions
@@ -54,9 +56,14 @@ no signing, no mainnet, no funds.
 5. **History without persistence.** Query history lives only in tab memory
    (max 50 entries), is never uploaded or written to storage, and leaves
    the device only inside a proof JSON the user explicitly exports.
-6. **Presets never fall back.** One-click presets run through the mixnet
-   only. A preset failure is reported as a failure; it is never silently
+6. **Fail-closed, no fallback anywhere.** Presets and the mainnet/testnet
+   panel run through the mixnet only. Tunnel-setup failure or a mixnet query
+   without a live tunnel is refused with a clear message; direct mainnet
+   calls are rejected in code as defence in depth, and the inline panel stub
+   refuses queries until the bundle loads. A failure is never silently
    retried over the direct connection, which would leak the user's IP.
+   Every destination contacted — and every refusal — is listed in the live
+   routing report (direct vs mixnet, with purpose).
 7. **Split-bundle delivery.** The esbuild bundle inlines the Nym WASM
    (~18 MB), too large for a single GitHub connector push (HTTP 413).
    `scripts/split-bundle.mjs` splits it into ~1.6M-char text parts;
@@ -80,6 +87,7 @@ no signing, no mainnet, no funds.
   the RPC endpoint — only the client IP.
 - Does not address browser fingerprinting; the direct-IP comparison call
   intentionally reveals the IP to the echo service for verification.
-- Does not connect a wallet, sign, transact, touch mainnet, or spend funds.
+- Does not connect a wallet, sign, transact, or spend funds. Mainnet contact
+  is read-only RPC through the mixnet only, fail-closed.
 - Address reuse remains linkable by query content even with the IP hidden;
   the Privacy Coach says so in the UI.

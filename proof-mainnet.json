@@ -1,0 +1,60 @@
+{
+  "kind": "recorded-static-proof",
+  "note": "Values below were measured live when this script ran, then recorded. They are not a live measurement for later page visitors; the page can re-run the same queries live through the mixnet.",
+  "startedAt": "2026-12-20T00:26:10.763Z",
+  "mainnetRpc": "https://bsc-rpc.publicnode.com",
+  "mainnetChainId": 56,
+  "testnetRpc": "https://bsc-testnet-rpc.publicnode.com",
+  "testnetChainId": 97,
+  "mode": "read-only whitelist, no wallet, no signing, no transaction",
+  "failClosedBeforeTunnel": {
+    "refused": true,
+    "message": "FAIL-CLOSED: mixnet tunnel unavailable — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.",
+    "directFetchesDuringRefusal": 0
+  },
+  "directIp": "104.29.192.132",
+  "tunnelSetupMs": 23503,
+  "mixExitIp": "128.127.180.85",
+  "mixIpStatus": 200,
+  "ipProofHolds": true,
+  "mainnetChainIdHex": "0x38",
+  "mainnetChainIdMeasured": 56,
+  "mainnetBlockHex": "0x85d9d45",
+  "mainnetBlockNumber": 140352837,
+  "mainnetGasPriceWeiHex": "0x2faf080",
+  "mainnetBalanceWeiHex": "0x0",
+  "mainnetQueryMsTotal": 10864,
+  "mainnetTransport": "Nym mixnet (mixFetch) only — endpoint saw the mixnet exit IP above, not the direct IP",
+  "failClosedSimulatedTunnelFailure": {
+    "refused": true,
+    "message": "FAIL-CLOSED: mixnet tunnel unavailable — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.",
+    "directFetchesDuringRefusal": 0
+  },
+  "routingReport": [
+    {
+      "destination": "https://api.ipify.org?format=json",
+      "transport": "direct",
+      "purpose": "direct-IP comparison (intentional, labelled)"
+    },
+    {
+      "destination": "https://api.ipify.org?format=json",
+      "transport": "mixnet",
+      "purpose": "mixnet exit-IP measurement"
+    },
+    {
+      "destination": "https://bsc-rpc.publicnode.com",
+      "transport": "mixnet",
+      "purpose": "BSC mainnet read-only queries (chain 56)"
+    },
+    {
+      "destination": "Nym mixnet infrastructure (gateways/mix nodes chosen by @nymproject/mix-fetch SDK)",
+      "transport": "mixnet tunnel setup",
+      "purpose": "tunnel establishment; exact gateway hosts are chosen by the SDK at runtime and are not exposed to this script"
+    }
+  ],
+  "directDestinationsContacted": [
+    "https://api.ipify.org?format=json"
+  ],
+  "mainnetRpcContactedDirectly": false,
+  "finishedAt": "2026-12-20T00:26:53.493Z"
+}

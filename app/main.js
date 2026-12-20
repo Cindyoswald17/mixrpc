@@ -1,10 +1,18 @@
 import { setupMixTunnel, mixFetch } from '@nymproject/mix-fetch';
 
-// MixRPC v2 — read-only BNB Smart Chain testnet RPC through the Nym mixnet.
+// MixRPC v3 — read-only BNB Smart Chain RPC (testnet chain 97 AND mainnet
+// chain 56) through the Nym mixnet, FAIL-CLOSED: if the mixnet tunnel cannot
+// be established, mixnet queries are refused with a clear message and are
+// NEVER retried over a direct connection. The mainnet endpoint is only ever
+// contacted through mixFetch; there is no direct-fetch code path to it.
 // Hard scope: no wallet connection, no signing, no transaction path, no
-// mainnet, no funds. The whitelist below is the entire callable surface.
+// funds. The whitelist below is the entire callable surface.
 
-const RPC = 'https://bsc-testnet-rpc.publicnode.com';
+const NETWORKS = {
+  testnet: { label: 'BSC testnet (chain 97)', chainId: 97, rpc: 'https://bsc-testnet-rpc.publicnode.com', unit: 'tBNB' },
+  mainnet: { label: 'BSC mainnet (chain 56)', chainId: 56, rpc: 'https://bsc-rpc.publicnode.com', unit: 'BNB' },
+};
+const RPC = NETWORKS.testnet.rpc;
 const IP_ECHO = 'https://api.ipify.org?format=json';
 const DEMO_ADDR = '0xa63f99C11D3ADfF1158a1ADd86C83c9BF24fB6a2';
 const CHAIN_ID = 97;
@@ -48,6 +56,7 @@ const state = {
   ready: false, running: false, last: null, directIp: null, exitIp: null,
   history: [], latency: { directMs: null, mixMs: null, measuredAt: null },
   stats: { ok: 0, failed: 0, tunnelSetupMs: null, tunnelSince: null, lastSuccessAt: null, lastError: null },
+  routing: [],
 };
 const stamp = () => new Date().toLocaleTimeString('en-GB');
 const log = (m) => { const el = $('log'); el.textContent += `[${stamp()}] ${m}\n`; el.scrollTop = el.scrollHeight; };
@@ -59,6 +68,8 @@ const fmtMs = (ms) => (ms == null ? '—' : ms >= 1000 ? (ms / 1000).toFixed(2) 
 // ---------- error taxonomy: every failure is named, none is dressed up ----
 function classifyError(e) {
   const msg = e && e.message ? e.message : String(e);
+  if (/^FAIL-CLOSED/i.test(msg)) return { kind: 'fail-closed', msg,
+    hint: 'This refusal is by design: MixRPC would rather answer nothing than leak your IP over a direct connection.' };
   if (/timed out after/i.test(msg)) return { kind: 'timeout', msg,
     hint: 'The mixnet can be slow, especially on first tunnel setup. Check your connection and run again — no result was faked.' };
   if (/HTTP \d+/.test(msg)) return { kind: 'http', msg,
@@ -84,6 +95,29 @@ function withTimeout(promise, ms, label) {
       `${label} timed out after ${Math.round(ms / 1000)}s.`)), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// ---------- routing report: every destination this page contacts ----------
+// Each entry is recorded when the contact happens (static page-load entries
+// are seeded at startup). Transport is 'direct' or 'mixnet'; nothing is
+// hidden — direct contacts are labelled direct with their purpose.
+function recordRouting(destination, transport, purpose, status) {
+  state.routing.push({ time: new Date().toISOString(), destination, transport, purpose, status: status || 'ok' });
+  renderRouting();
+}
+function renderRouting() {
+  const body = $('routingBody');
+  if (!body) return;
+  if (!state.routing.length) {
+    body.innerHTML = '<tr><td colspan="4" class="muted">No destinations recorded yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = state.routing.map((r) => '<tr>' +
+    `<td>${esc(new Date(r.time).toLocaleTimeString('en-GB'))}</td>` +
+    `<td><code>${esc(r.destination)}</code></td>` +
+    `<td><span class="tag2 ${r.transport === 'mixnet' ? 'mix' : 'direct'}">${esc(r.transport)}</span></td>` +
+    `<td>${esc(r.purpose)}${r.status !== 'ok' ? ' — <span class="errText">' + esc(r.status) + '</span>' : ''}</td>` +
+    '</tr>').join('');
 }
 
 // ---------- history: session-only, in memory, exportable, clearable -------
@@ -145,13 +179,26 @@ function renderLatency() {
 }
 
 // ---------- RPC transports ---------------------------------------------------
-async function rpcCall(transport, method, addr) {
+async function rpcCall(transport, method, addr, networkKey = 'testnet') {
   if (!READ_METHODS[method]) throw new Error(`Method ${method} is not on the read-only whitelist. Nothing was sent.`);
+  const network = NETWORKS[networkKey];
+  if (!network) throw new Error(`Unknown network ${networkKey}. Nothing was sent.`);
+  // FAIL-CLOSED: a mixnet query without a live tunnel is refused outright.
+  // It is never downgraded to a direct call — that would leak the user IP.
+  if (transport === 'mixnet' && !state.ready) {
+    recordRouting(network.rpc, 'mixnet', network.label + ' ' + method + ' — REFUSED (tunnel not up)', 'fail-closed refusal, endpoint not contacted');
+    throw new Error('FAIL-CLOSED: mixnet tunnel is not established — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.');
+  }
+  if (transport === 'direct' && networkKey === 'mainnet') {
+    // Defence in depth: mainnet is mixnet-only in this app, by construction.
+    throw new Error('FAIL-CLOSED: BSC mainnet queries are mixnet-only in MixRPC. Direct mainnet query refused; nothing was sent.');
+  }
   const params = READ_METHODS[method](addr);
   const started = performance.now();
   try {
     const fetchFn = transport === 'mixnet' ? mixFetch : fetch;
-    const res = await withTimeout(fetchFn(RPC, {
+    recordRouting(network.rpc, transport, network.label + ' ' + method + ' (read-only)');
+    const res = await withTimeout(fetchFn(network.rpc, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
@@ -167,14 +214,14 @@ async function rpcCall(transport, method, addr) {
     const preset = PRESETS.find((p) => p.method === method);
     let summary = 'ok';
     try { if (preset) summary = preset.describe(json.result); } catch { summary = 'ok'; }
-    recordHistory({ transport, method, address: ADDRESS_METHODS.has(method) ? addr : null, ms, status: 'ok', summary });
+    recordHistory({ transport, method, network: networkKey, address: ADDRESS_METHODS.has(method) ? addr : null, ms, status: 'ok', summary });
     renderConn();
     return { result: json.result, ms, summary };
   } catch (e) {
     const ms = Math.round(performance.now() - started);
     const c = classifyError(e);
     state.stats.failed++; state.stats.lastError = c.msg;
-    recordHistory({ transport, method, address: ADDRESS_METHODS.has(method) ? addr : null, ms, status: 'error', errorKind: c.kind, error: c.msg });
+    recordHistory({ transport, method, network: networkKey, address: ADDRESS_METHODS.has(method) ? addr : null, ms, status: 'error', errorKind: c.kind, error: c.msg });
     renderConn();
     throw e;
   }
@@ -185,7 +232,18 @@ async function ensureTunnel() {
   log('Setting up Nym mix tunnel — first run can take a minute or more…');
   setStatus('busy', 'Building Nym tunnel…');
   const started = performance.now();
-  await withTimeout(setupMixTunnel(), TIMEOUTS.tunnel, 'Tunnel setup');
+  try {
+    await withTimeout(setupMixTunnel(), TIMEOUTS.tunnel, 'Tunnel setup');
+  } catch (e) {
+    state.ready = false;
+    recordRouting('Nym mixnet infrastructure (gateways/mix nodes chosen by the mix-fetch SDK)', 'mixnet',
+      'Tunnel setup FAILED', 'fail-closed: query refused, no direct fallback');
+    throw new Error('FAIL-CLOSED: mixnet tunnel setup failed (' + (e && e.message ? e.message : String(e)) +
+      '). Query refused — no direct fallback was attempted and the RPC endpoint was not contacted. ' +
+      'Check your connection and retry; retrying is safe, every call here is read-only.');
+  }
+  recordRouting('Nym mixnet infrastructure (gateways/mix nodes chosen by the mix-fetch SDK)', 'mixnet',
+    'Tunnel setup — exact gateway hosts are chosen by the SDK at runtime and are not exposed to page code');
   state.ready = true;
   state.stats.tunnelSetupMs = Math.round(performance.now() - started);
   state.stats.tunnelSince = new Date().toISOString();
@@ -221,9 +279,10 @@ async function run() {
   btn.disabled = true;
   btn.innerHTML = '<span class="spin"></span>Running…';
   setStatus('busy', 'Running proof…');
-  const out = { app: 'MixRPC', version: 2, startedAt: new Date().toISOString(), rpc: RPC, chainId: CHAIN_ID, address: addr };
+  const out = { app: 'MixRPC', version: 3, startedAt: new Date().toISOString(), rpc: RPC, chainId: CHAIN_ID, address: addr };
   try {
     log('Measuring direct IP (plain fetch, no mixnet)…');
+    recordRouting(IP_ECHO, 'direct', 'Direct-IP comparison (intentional, labelled — reveals your IP to the echo service only)');
     const dRes = await withTimeout(fetch(IP_ECHO), TIMEOUTS.directIp, 'Direct IP check');
     if (!dRes.ok) throw new Error(`Direct IP check: HTTP ${dRes.status}.`);
     const d = await dRes.json();
@@ -242,6 +301,7 @@ async function run() {
     await ensureTunnel();
 
     log('Measuring mixnet exit IP…');
+    recordRouting(IP_ECHO, 'mixnet', 'Mixnet exit-IP measurement');
     const mRes = await withTimeout(mixFetch(IP_ECHO), TIMEOUTS.mixIp, 'Mixnet exit IP check');
     if (!mRes.ok) throw new Error(`Mixnet exit IP check: HTTP ${mRes.status}.`);
     const m = await mRes.json();
@@ -327,10 +387,69 @@ async function runPreset(preset, btnEl) {
   }
 }
 
+// ---------- network panel: mainnet + testnet, mixnet-only, fail-closed ----
+// This replaces the inline refusal handler in index.html once the bundle has
+// loaded. If the bundle never loads, the inline handler refuses the query.
+// Either way there is no direct path: tunnel failure = refusal, full stop.
+const NET_PANEL_METHODS = new Set(['eth_blockNumber', 'eth_chainId', 'eth_gasPrice', 'eth_getBalance']);
+function describeNetResult(method, result, network) {
+  if (method === 'eth_blockNumber') return 'Block ' + parseInt(result, 16).toLocaleString('en-US');
+  if (method === 'eth_chainId') { const c = parseInt(result, 16); return 'Chain ' + c + (c === network.chainId ? ' ✓ ' + network.label : ' — unexpected chain!'); }
+  if (method === 'eth_gasPrice') return (Number(BigInt(result)) / 1e9).toFixed(4) + ' gwei (' + BigInt(result).toString() + ' wei)';
+  if (method === 'eth_getBalance') return (Number(BigInt(result)) / 1e18).toFixed(6) + ' ' + network.unit + ' (' + BigInt(result).toString() + ' wei)';
+  return String(result);
+}
+async function runNetQuery() {
+  if (state.running) return;
+  const networkKey = $('netSelect').value;
+  const network = NETWORKS[networkKey];
+  const method = $('netMethod').value;
+  const addr = $('netAddr').value.trim();
+  hideAlert('netError');
+  if (!network || !NET_PANEL_METHODS.has(method)) {
+    showAlert('netError', 'err', 'Method not on the read-only whitelist. Nothing was sent.');
+    return;
+  }
+  if (method === 'eth_getBalance' && !validAddress(addr)) {
+    showAlert('netError', 'err', 'Invalid address: expected 0x followed by 40 hex characters. Nothing was sent.');
+    return;
+  }
+  state.running = true;
+  const btn = $('netRun');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span>Querying via mixnet…';
+  setStatus('busy', 'Running ' + network.label + ' query via mixnet…');
+  try {
+    await ensureTunnel(); // throws FAIL-CLOSED on tunnel failure; no fallback below
+    const r = await rpcCall('mixnet', method, addr, networkKey);
+    $('netResult').textContent = JSON.stringify({
+      network: network.label, rpc: network.rpc, method,
+      params: READ_METHODS[method](addr), result: r.result,
+      summary: describeNetResult(method, r.result, network), latencyMs: r.ms,
+      mode: 'read-only, no wallet, no transaction',
+      transport: 'Nym mixnet (mixFetch) — fail-closed, no direct fallback',
+      mixnetExitIp: state.exitIp || '(measure it with the IP proof run below)',
+    }, null, 2);
+    log(network.label + ' ' + method + ' via mixnet: ' + describeNetResult(method, r.result, network) + ' (' + fmtMs(r.ms) + ').');
+    setStatus('ok', 'Tunnel ready');
+  } catch (e) {
+    const c = classifyError(e);
+    showAlert('netError', 'err', c.msg + ' ' + c.hint);
+    $('netResult').textContent = 'Query refused/failed — no result, and no direct fallback was attempted.\n' + c.msg;
+    log('ERROR [' + c.kind + ']: ' + c.msg);
+    setStatus('err', 'Query refused/failed — see panel');
+  } finally {
+    state.running = false;
+    btn.disabled = false;
+    btn.textContent = 'Run read-only query via mixnet';
+    renderCoach(); renderConn();
+  }
+}
+
 // ---------- proof export -------------------------------------------------------
 function buildProof() {
   return {
-    app: 'MixRPC', version: 2, exportedAt: new Date().toISOString(),
+    app: 'MixRPC', version: 3, exportedAt: new Date().toISOString(),
     rpc: RPC, chainId: CHAIN_ID,
     directIp: state.directIp, mixExitIp: state.exitIp,
     ipProofHolds: !!(state.directIp && state.exitIp && state.directIp !== state.exitIp),
@@ -339,7 +458,10 @@ function buildProof() {
     calls: { ok: state.stats.ok, failed: state.stats.failed },
     lastRun: state.last,
     history: state.history,
-    scope: 'Read-only BSC testnet RPC via Nym mixnet. No wallet, no signing, no mainnet, no funds.',
+    networks: { testnet: NETWORKS.testnet, mainnet: NETWORKS.mainnet },
+    failClosed: 'Mixnet queries are refused when the tunnel is unavailable; there is no direct fallback, and BSC mainnet is mixnet-only by construction.',
+    routingReport: state.routing,
+    scope: 'Read-only BSC testnet (97) and mainnet (56) RPC via Nym mixnet, fail-closed. No wallet, no signing, no transaction, no funds.',
   };
 }
 function exportProof() {
@@ -379,6 +501,8 @@ function renderCoach() {
       body: 'Only eth_blockNumber / eth_chainId / eth_gasPrice / eth_getBalance / eth_getTransactionCount / eth_getCode / eth_getBlockByNumber can run. No signing, no wallet, no transaction path exists.' },
     { pass: true, title: 'History stays in this tab',
       body: 'Query history is session-only memory: never uploaded, never persisted to storage, clearable and exportable by you alone.' },
+    { pass: true, title: 'Fail-closed: no silent direct fallback',
+      body: 'If the mixnet tunnel fails, queries are refused with a clear message. Mainnet is mixnet-only by construction — there is no direct-fetch code path to the mainnet endpoint.' },
     { pass: false, title: 'Query content & timing still visible to the RPC endpoint',
       body: 'The endpoint sees which address you asked about and when. MixRPC hides your IP, not the question. For stronger privacy, rotate addresses and avoid querying right before acting on-chain.' },
     { pass: false, title: 'Browser fingerprint not addressed',
@@ -423,6 +547,18 @@ PRESETS.forEach((p) => {
 window.addEventListener('offline', () => { setStatus('err', 'Browser offline'); log('Browser went offline.'); });
 window.addEventListener('online', () => { setStatus(state.ready ? 'ok' : '', state.ready ? 'Tunnel ready' : 'Ready — tunnel starts on first run'); log('Browser back online.'); });
 
+$('netRun').onclick = runNetQuery; // overrides the inline fail-closed refusal in index.html
+recordRouting(location.origin + location.pathname + ' (index.html, loader.js, bundle parts)', 'direct',
+  'Static page load from GitHub Pages (same origin) — happens before any tunnel exists');
+recordRouting('proof.json + proof-mainnet.json (same origin)', 'direct',
+  'Recorded static proof snapshots fetched from the same static host');
+renderRouting();
+
+fetch('proof-mainnet.json')
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+  .then((p) => { const el = $('proofMainnet'); if (el) el.textContent = JSON.stringify(p, null, 2); })
+  .catch((e) => { const el = $('proofMainnet'); if (el) el.textContent = 'proof-mainnet.json could not be loaded (' + e.message + '). Run npm run proof:mainnet locally to generate it.'; });
+
 fetch('proof.json')
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
   .then((p) => { $('proof').textContent = JSON.stringify(p, null, 2); })
@@ -431,5 +567,5 @@ fetch('proof.json')
 $('run').disabled = false;
 $('run').textContent = 'Run mixnet proof';
 setStatus('', 'Ready — tunnel starts on first run');
-log('App bundle v2 loaded. Tunnel starts on first run.');
+log('App bundle v3 loaded (mainnet via mixnet, fail-closed). Tunnel starts on first run.');
 renderCoach(); renderConn(); renderHistory(); renderLatency();
