@@ -11,7 +11,19 @@ so the RPC provider sees a mixnet exit IP instead of yours. It is
 **fail-closed**: if the mixnet tunnel cannot be established, queries are
 refused with a clear message and are never retried over a direct connection.
 
-Built for the **Nym track of the BNB Chain Privacy Hackathon**.
+Built for the **Nym track of the BNB Chain Privacy Hackathon** (judged on
+mixnet coverage + routing evidence — the demo page and
+[`proof-report.md`](proof-report.md) are structured exactly that way:
+A coverage, B routing evidence, C fail-closed tests, D what is not hidden,
+E reproduce/download).
+
+![Recorded mainnet proof snapshot](proof.svg)
+
+*Static proof snapshot (`proof.svg`, generated from `proof-mainnet.json`) —
+readable with no JavaScript and no tunnel. Recorded values, not a live
+measurement. Downloadable evidence: [`proof-report.json`](proof-report.json),
+[`proof-report.md`](proof-report.md), [`proof-mainnet.json`](proof-mainnet.json),
+[`proof.json`](proof.json).*
 No wallet connection, no signing, no funds — by design there is no
 code path that can send a transaction. The demo page carries static
 recorded-proof snapshots (`proof.json`, testnet, 17 Dec 2026;
@@ -47,9 +59,12 @@ is no direct-fetch code path to the mainnet endpoint in the app.
 5. **Session query history** — every call (direct and mixnet, success and
    failure) with measured latency, in a table. History is session-only
    in-memory (max 50, clearable), never uploaded or persisted.
-6. **Proof export** — one click downloads a self-contained proof JSON:
-   direct/exit IPs, IP-proof verdict, tunnel setup time, latency comparison,
-   call counts, last run, and full session history. Also copyable.
+6. **Proof export** — one click downloads a self-contained proof JSON **or
+   Markdown** report: direct/exit IPs, IP-proof verdict, tunnel setup time,
+   bundle load time, latency comparison, call counts, last run, routing
+   report, and full session history. JSON also copyable. Static recorded
+   reports (`proof-report.json` / `proof-report.md`) download with no
+   JavaScript at all.
 7. **Routing report** — every destination the page/session contacts, each
    labelled direct or mixnet with its purpose, updated live; fail-closed
    refusals are recorded too. Static page load and the labelled direct-IP /
@@ -57,7 +72,11 @@ is no direct-fetch code path to the mainnet endpoint in the app.
    ever appears as mixnet. Exact Nym gateway hosts are chosen by the SDK at
    runtime and are not exposed to page code, reported as one SDK-managed
    entry rather than invented hostnames.
-8. **Privacy Coach** — scores what the session still reveals (query content,
+8. **Flow coverage table** — every flow labelled mixnet / direct /
+   not supported, statically on the page and in the proof report. Wallet,
+   signing, transactions, `eth_call`, subscriptions and direct fallback are
+   explicitly not supported.
+9. **Privacy Coach** — scores what the session still reveals (query content,
    timing, address reuse, browser fingerprint) and only raises the score on
    measured evidence.
 
@@ -77,10 +96,13 @@ Browser (index.html + loader.js)
 
 - `app/main.js` — all app logic: tunnel lifecycle, timeout wrapper, read-only
   method whitelist, Privacy Coach, loading/error/success states.
-- `loader.js` — fetches the bundle parts, verifies total size against
-  `bundle/parts.json`, then runs the reassembled bundle. The single-file
-  bundle inlines the Nym WASM and is too large for one GitHub push through
-  the connector (HTTP 413), hence the split.
+- `loader.js` — loads the bundle parts **on demand** (click Run / network
+  panel / export, or scroll the console into view), verifies total size
+  against `bundle/parts.json`, then runs the reassembled bundle. The
+  single-file bundle inlines the Nym WASM and is too large for one GitHub
+  push through the connector (HTTP 413), hence the split.
+- `scripts/make-proof-assets.mjs` — regenerates `proof.svg`,
+  `proof-report.json` and `proof-report.md` from the recorded proofs.
 - `scripts/proof.mjs` — headless Node testnet proof (same calls, no browser).
 - `scripts/proof-mainnet.mjs` — headless Node mainnet-via-mixnet proof +
   fail-closed demonstration → `proof-mainnet.json`.
@@ -98,6 +120,8 @@ Locally:
 npm install
 npm run proof        # headless testnet proof → writes proof.json
 npm run proof:mainnet  # headless mainnet-via-mixnet + fail-closed proof
+npm run proof:assets   # regenerate proof.svg + proof-report.json/.md
+npm test               # offline checks (whitelist, fail-closed guards, assets)
 npm run build        # esbuild bundle + split into bundle/part-*.txt
 python3 -m http.server 8000   # then open http://localhost:8000
 ```
@@ -133,6 +157,18 @@ Recorded mainnet run in [`proof-mainnet.json`](proof-mainnet.json)
 
 Reproduce with `npm run proof:mainnet`.
 
+### Bundle load — measured and trimmed (20 Dec 2026)
+
+| | Before | After |
+|---|---|---|
+| Initial page load | index + loader + full bundle eagerly | index + loader only (~13.5 KB gzip); static proof readable immediately |
+| Bundle | 18,469,347 raw chars at measurement time (18,471,707 now), 12 parts, 6,578,930 gzip bytes on the wire, 6.31 s wall fetched in parallel from the build VM | Same bundle, loaded on demand; your load time is shown in the live log and exported proof |
+
+The bundle is dominated by the inlined Nym WASM. gzip+base64 re-encoding was
+measured (~8.66 MB wire) and rejected — plain gzip of the parts (~6.50 MB)
+is smaller. Trimming initial load, not pretending the WASM is small, is the
+honest win.
+
 ## Honest limitations
 
 - **Network metadata only.** MixRPC hides your IP from the RPC provider. It
@@ -150,6 +186,9 @@ Reproduce with `npm run proof:mainnet`.
   spend on any network. Direct contacts that do exist (static page load,
   direct-IP comparison, testnet direct latency baseline) are labelled in the
   routing report.
+- **Fail-closed tests prove this app's code paths refuse** — they cannot
+  prove a modified copy of the page would. Recorded proof values are a
+  snapshot from the run date, not a live measurement for later visitors.
 - **Latency is real.** Mixnet routing is slower than direct RPC, especially
   tunnel setup on first run. Timeouts are explicit in the UI.
 - **Timeouts stop waiting, not the request.** `mixFetch` exposes no reliable

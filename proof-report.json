@@ -1,0 +1,210 @@
+{
+  "app": "MixRPC",
+  "kind": "recorded-evidence-report",
+  "note": "Generated from recorded proof runs (proof.json, proof-mainnet.json). Values were measured live when those scripts ran; they are not a live measurement for later readers. Reproduce with npm run proof / npm run proof:mainnet / npm test.",
+  "generatedAt": "2026-12-20T00:44:11.496Z",
+  "track": "Nym track, BNB Chain Privacy Hackathon — judged on mixnet coverage + routing evidence",
+  "scope": "Read-only BSC testnet (chain 97) and BSC mainnet (chain 56) RPC through the Nym mixnet (@nymproject/mix-fetch), fail-closed. No wallet, no signing, no transaction, no funds.",
+  "whitelist": [
+    "eth_blockNumber",
+    "eth_chainId",
+    "eth_gasPrice",
+    "eth_getBalance",
+    "eth_getTransactionCount",
+    "eth_getCode",
+    "eth_getBlockByNumber"
+  ],
+  "mixnetCoverage": [
+    {
+      "flow": "BSC mainnet read-only RPC (chain 56), 7 whitelisted methods",
+      "transport": "mixnet",
+      "notes": "Mixnet-only by construction; no direct-fetch code path to the mainnet endpoint. Tunnel failure = refusal."
+    },
+    {
+      "flow": "BSC testnet read-only RPC (chain 97), 7 whitelisted methods + presets",
+      "transport": "mixnet",
+      "notes": "Same whitelist, same fail-closed guard."
+    },
+    {
+      "flow": "Mixnet exit-IP measurement (IP echo via mixFetch)",
+      "transport": "mixnet",
+      "notes": "Proves what the RPC provider sees."
+    },
+    {
+      "flow": "Nym tunnel setup (gateways / mix nodes)",
+      "transport": "mixnet",
+      "notes": "Hosts chosen by the mix-fetch SDK at runtime; not exposed to page code."
+    },
+    {
+      "flow": "Static page + bundle + recorded proof files (GitHub Pages)",
+      "transport": "direct",
+      "notes": "Same origin, before any tunnel exists. Bundle loads on demand."
+    },
+    {
+      "flow": "Direct-IP comparison (IP echo, plain fetch)",
+      "transport": "direct",
+      "notes": "Intentional, labelled. Reveals your IP to the echo service only."
+    },
+    {
+      "flow": "Direct testnet latency baseline (eth_blockNumber, plain fetch)",
+      "transport": "direct",
+      "notes": "Intentional, labelled, testnet only. No direct mainnet baseline exists."
+    },
+    {
+      "flow": "Wallet connection, signing, sending transactions, write methods",
+      "transport": "not supported",
+      "notes": "No code path exists."
+    },
+    {
+      "flow": "eth_call / eth_estimateGas / subscriptions / arbitrary RPC",
+      "transport": "not supported",
+      "notes": "Outside the whitelist; refused before sending."
+    },
+    {
+      "flow": "Fallback to direct RPC when the tunnel fails",
+      "transport": "not supported",
+      "notes": "Fail-closed by design."
+    }
+  ],
+  "routingEvidence": {
+    "testnet": {
+      "startedAt": "2026-12-17T12:35:04.572Z",
+      "rpc": "https://bsc-testnet-rpc.publicnode.com",
+      "directIp": "104.29.194.34",
+      "mixExitIp": "156.244.31.202",
+      "mixIpStatus": 200,
+      "rpcStatus": 200,
+      "blockNumberHex": "0x8e19c7f",
+      "blockNumber": 149003391,
+      "employerBalanceWei": "0x162e4f5ba57aa00",
+      "finishedAt": "2026-12-17T12:36:22.839Z"
+    },
+    "mainnet": {
+      "kind": "recorded-static-proof",
+      "note": "Values below were measured live when this script ran, then recorded. They are not a live measurement for later page visitors; the page can re-run the same queries live through the mixnet.",
+      "startedAt": "2026-12-20T00:26:10.763Z",
+      "mainnetRpc": "https://bsc-rpc.publicnode.com",
+      "mainnetChainId": 56,
+      "testnetRpc": "https://bsc-testnet-rpc.publicnode.com",
+      "testnetChainId": 97,
+      "mode": "read-only whitelist, no wallet, no signing, no transaction",
+      "failClosedBeforeTunnel": {
+        "refused": true,
+        "message": "FAIL-CLOSED: mixnet tunnel unavailable — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.",
+        "directFetchesDuringRefusal": 0
+      },
+      "directIp": "104.29.192.132",
+      "tunnelSetupMs": 23503,
+      "mixExitIp": "128.127.180.85",
+      "mixIpStatus": 200,
+      "ipProofHolds": true,
+      "mainnetChainIdHex": "0x38",
+      "mainnetChainIdMeasured": 56,
+      "mainnetBlockHex": "0x85d9d45",
+      "mainnetBlockNumber": 140352837,
+      "mainnetGasPriceWeiHex": "0x2faf080",
+      "mainnetBalanceWeiHex": "0x0",
+      "mainnetQueryMsTotal": 10864,
+      "mainnetTransport": "Nym mixnet (mixFetch) only — endpoint saw the mixnet exit IP above, not the direct IP",
+      "failClosedSimulatedTunnelFailure": {
+        "refused": true,
+        "message": "FAIL-CLOSED: mixnet tunnel unavailable — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.",
+        "directFetchesDuringRefusal": 0
+      },
+      "routingReport": [
+        {
+          "destination": "https://api.ipify.org?format=json",
+          "transport": "direct",
+          "purpose": "direct-IP comparison (intentional, labelled)"
+        },
+        {
+          "destination": "https://api.ipify.org?format=json",
+          "transport": "mixnet",
+          "purpose": "mixnet exit-IP measurement"
+        },
+        {
+          "destination": "https://bsc-rpc.publicnode.com",
+          "transport": "mixnet",
+          "purpose": "BSC mainnet read-only queries (chain 56)"
+        },
+        {
+          "destination": "Nym mixnet infrastructure (gateways/mix nodes chosen by @nymproject/mix-fetch SDK)",
+          "transport": "mixnet tunnel setup",
+          "purpose": "tunnel establishment; exact gateway hosts are chosen by the SDK at runtime and are not exposed to this script"
+        }
+      ],
+      "directDestinationsContacted": [
+        "https://api.ipify.org?format=json"
+      ],
+      "mainnetRpcContactedDirectly": false,
+      "finishedAt": "2026-12-20T00:26:53.493Z"
+    }
+  },
+  "failClosedTests": [
+    {
+      "test": "Mainnet query before tunnel setup",
+      "expected": "Refused, endpoint not contacted",
+      "result": {
+        "refused": true,
+        "message": "FAIL-CLOSED: mixnet tunnel unavailable — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.",
+        "directFetchesDuringRefusal": 0
+      }
+    },
+    {
+      "test": "Mainnet query with simulated tunnel failure after a working tunnel",
+      "expected": "Refused, no silent direct retry",
+      "result": {
+        "refused": true,
+        "message": "FAIL-CLOSED: mixnet tunnel unavailable — query refused. No direct fallback was attempted; the RPC endpoint was not contacted.",
+        "directFetchesDuringRefusal": 0
+      }
+    },
+    {
+      "test": "Direct mainnet call attempted in code",
+      "expected": "Rejected before sending",
+      "result": {
+        "guard": "rpcCall rejects transport=direct + network=mainnet; covered by npm test",
+        "mainnetRpcContactedDirectly": false
+      }
+    },
+    {
+      "test": "Panel query before bundle loads / bundle load failure",
+      "expected": "Refused by inline stub",
+      "result": {
+        "guard": "index.html inline handler refuses FAIL-CLOSED; covered by npm test"
+      }
+    },
+    {
+      "test": "Non-whitelisted method",
+      "expected": "Refused before sending",
+      "result": {
+        "guard": "Whitelist check is first in every query path; covered by npm test"
+      }
+    }
+  ],
+  "bundleLoad": {
+    "bundleRawChars": 18471707,
+    "bundleParts": 12,
+    "bundleGzipWireBytesMeasured": 6578930,
+    "bundleParallelFetchWallSecondsMeasured": 6.31,
+    "measuredAt": "2026-12-20",
+    "measuredFrom": "build VM against https://cindyoswald17.github.io/mixrpc/ (curl, Accept-Encoding: gzip, 12 parts in parallel)",
+    "before": "Bundle downloaded eagerly on every page view: ~6.58 MB gzip before the app was usable.",
+    "after": "Bundle loads on demand only (click Run / network panel / export, or scroll the console into view). Initial load is index.html + loader.js only; the recorded proof is static HTML and needs no bundle.",
+    "initialLoadGzipBytesAfter": 13512,
+    "rejectedAlternative": "gzip+base64 re-encoding of the bundle was measured at ~8.66 MB on the wire vs ~6.50 MB for plain gzip of the parts — it would increase transfer, so it was not adopted. The bundle is dominated by the inlined Nym WASM and cannot shrink much without dropping the mixnet."
+  },
+  "notHidden": [
+    "Query content: the RPC endpoint sees which address and method you asked about. Only your IP is hidden.",
+    "Timing: the endpoint sees when queries arrive.",
+    "Address reuse: repeated queries for one address are linkable by content.",
+    "Browser fingerprinting is not addressed; the labelled direct-IP check reveals your IP to the IP echo service by design.",
+    "On-chain addresses, amounts and transactions are public as always."
+  ],
+  "reproduce": [
+    "npm run proof",
+    "npm run proof:mainnet",
+    "npm test",
+    "npm run proof:assets"
+  ]
+}

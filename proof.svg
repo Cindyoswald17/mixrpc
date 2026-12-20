@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="MixRPC recorded mainnet proof snapshot">
+  <rect width="1200" height="630" fill="#04100d"/>
+  <text x="48" y="78" font-size="30" font-weight="900" fill="#f0fff8">Mix<tspan fill="#34ffaa">RPC</tspan></text>
+  <text x="760" y="78" font-size="19" font-weight="700" fill="#34ffaa">NYM MIXNET · BSC MAINNET (56) + TESTNET (97)</text>
+  <text x="48" y="150" font-size="52" font-weight="900" fill="#f0fff8">Mainnet RPC via mixnet — recorded proof</text>
+  <text x="48" y="198" font-size="22" fill="#96beaf">Recorded 2026-12-20T00:26:10.763Z · endpoint https://bsc-rpc.publicnode.com contacted only through the mixnet · snapshot, not a live measurement</text>
+  
+  <rect x="48" y="250" width="360" height="230" rx="18" fill="#0d2a21" stroke="#256552"/>
+  <text x="76" y="300" font-size="21" font-weight="700" fill="#96beaf">DIRECT IP (RECORDED)</text>
+  <text x="76" y="352" font-size="34" font-weight="800" fill="#34ffaa">104.29.192.132</text>
+  <text x="76" y="398" font-size="19" fill="#c9e8da">Measured outside the mixnet</text>
+  
+  <rect x="420" y="250" width="360" height="230" rx="18" fill="#0d2a21" stroke="#256552"/>
+  <text x="448" y="300" font-size="21" font-weight="700" fill="#96beaf">MIXNET EXIT IP (RECORDED)</text>
+  <text x="448" y="352" font-size="34" font-weight="800" fill="#34ffaa">128.127.180.85</text>
+  <text x="448" y="398" font-size="19" fill="#c9e8da">What the mainnet provider saw — different</text>
+  
+  <rect x="792" y="250" width="360" height="230" rx="18" fill="#0d2a21" stroke="#256552"/>
+  <text x="820" y="300" font-size="21" font-weight="700" fill="#96beaf">MAINNET BLOCK VIA MIXNET</text>
+  <text x="820" y="352" font-size="34" font-weight="800" fill="#34ffaa">140,352,837</text>
+  <text x="820" y="398" font-size="19" fill="#c9e8da">chain 56 (0x38) · gas 0.05 gwei · tunnel 23.5 s</text>
+  <rect x="48" y="512" width="1104" height="64" rx="14" fill="rgba(52,255,170,0.10)" stroke="#256552"/>
+  <text x="76" y="552" font-size="21" fill="#c9ffe8">Fail-closed: refused before tunnel AND with simulated tunnel failure — 0 direct fetches, mainnet never contacted directly.</text>
+  <text x="48" y="612" font-size="17" fill="#96beaf">Read-only whitelist (7 methods) · no wallet · no signing · no transaction · query content/timing still visible to the endpoint</text>
+</svg>

@@ -64,11 +64,22 @@ connection.
    retried over the direct connection, which would leak the user's IP.
    Every destination contacted — and every refusal — is listed in the live
    routing report (direct vs mixnet, with purpose).
-7. **Split-bundle delivery.** The esbuild bundle inlines the Nym WASM
-   (~18 MB), too large for a single GitHub connector push (HTTP 413).
+7. **Split-bundle delivery, loaded on demand.** The esbuild bundle inlines
+   the Nym WASM (~18.5 MB raw, ~6.58 MB gzip on the wire measured
+   20 Dec 2026), too large for a single GitHub connector push (HTTP 413).
    `scripts/split-bundle.mjs` splits it into ~1.6M-char text parts;
-   `loader.js` fetches the parts, verifies total size against
-   `bundle/parts.json`, and only then executes the reassembled bundle.
+   `loader.js` fetches the parts only on user intent (click or console
+   scrolled into view), verifies total size against `bundle/parts.json`,
+   and only then executes the reassembled bundle. Initial load is the
+   static page + loader (~13.5 KB gzip); the recorded proof, coverage table,
+   fail-closed results and downloads are static HTML/files needing no
+   bundle and no tunnel. gzip+base64 re-encoding was measured larger on
+   the wire and rejected.
+8. **Evidence structured by track criteria.** The page and
+   `proof-report.json`/`.md` follow the Nym track judging focus: mixnet
+   coverage (flow table: mixnet / direct / not supported), routing
+   evidence (recorded testnet + mainnet proofs, `proof.svg` snapshot),
+   fail-closed bypass tests, plain not-hidden list, reproduce/download.
 
 ## Data flow of a proof run
 

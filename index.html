@@ -51,7 +51,7 @@ footer{border-top:1px solid var(--line);margin-top:64px;padding-top:24px;color:v
 table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--mut);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:10px 8px;border-bottom:1px solid var(--line2)}
 td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:top}td.num{font-variant-numeric:tabular-nums;white-space:nowrap}.muted{color:var(--mut)}
 .tablewrap{overflow-x:auto}.okText{color:#c9ffe8}.errText{color:var(--err)}
-.tag2{border:1px solid var(--line2);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}.tag2.mix{color:var(--acc)}.tag2.direct{color:var(--warn)}
+.tag2{border:1px solid var(--line2);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}.tag2.mix{color:var(--acc)}.tag2.direct{color:var(--warn)}.tag2.no{color:var(--err)}img.proofimg{width:100%;height:auto;border:1px solid var(--line);border-radius:16px;margin:16px 0}.dlrow{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.dlrow a{border:1px solid var(--line2);border-radius:999px;padding:10px 20px;font-weight:700;text-decoration:none}
 .barrow{display:grid;grid-template-columns:150px 1fr 90px;gap:14px;align-items:center;margin:14px 0}@media(max-width:640px){.barrow{grid-template-columns:110px 1fr 80px}}
 .barrow .lab{font-weight:700;font-size:14px}.barrow .val{font-variant-numeric:tabular-nums;text-align:right;font-weight:800}
 .track{height:16px;border-radius:999px;background:#061a14;border:1px solid var(--line);overflow:hidden}
@@ -61,7 +61,7 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 </style></head>
 <body><main>
 <nav><div class="logo">Mix<span>RPC</span></div>
-<div class="pill" role="status"><span class="dot" id="statusDot"></span><span id="statusText">Bundle loading…</span></div></nav>
+<div class="pill" role="status"><span class="dot" id="statusDot"></span><span id="statusText">Static proof ready — app loads on demand</span></div></nav>
 
 <section class="hero">
 <div class="tag">NYM TRACK • BNB CHAIN PRIVACY HACKATHON</div>
@@ -70,7 +70,25 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <div class="badges"><span class="badge"><b>Mixnet proof</b> BSC testnet (chain 97) via mixnet</span><span class="badge"><b>Mainnet panel</b> BSC mainnet (chain 56) via mixnet · read-only, no wallet, no transaction</span><span class="badge"><b>Fail-closed</b> no direct fallback, ever</span><span class="badge"><b>Transport</b> Nym mixnet · mix-fetch 3.1.2</span><span class="badge"><b>Mode</b> read-only whitelist</span><span class="badge"><b>Keys</b> none, ever</span></div>
 </section>
 
-<h2>Recorded proof — visible immediately, no tunnel wait</h2>
+<h2>Evidence — structured by the Nym track judging focus</h2>
+<p class="lede">The Nym track ("Network Privacy for Wallets, Apps and Agents") judges <b>mixnet coverage</b> and <b>routing evidence</b>. This page is organised that way: <b>A</b> which flows go through the mixnet, which are direct, and which are not supported at all; <b>B</b> recorded routing evidence (static, readable with no JavaScript and no tunnel wait); <b>C</b> fail-closed bypass tests; <b>D</b> what is plainly <b>not</b> hidden; <b>E</b> how to reproduce and download the proof. Live panels below let you re-measure everything in your own session.</p>
+
+<h3 style="margin:28px 0 6px">A · Mixnet coverage — flow by flow</h3>
+<div class="panel"><div class="tablewrap"><table>
+<thead><tr><th>Flow</th><th>Transport</th><th>Notes</th></tr></thead><tbody>
+<tr><td>BSC mainnet read-only RPC (chain 56), 7 whitelisted methods</td><td><span class="tag2 mix">mixnet</span></td><td>Mixnet-only by construction; no direct-fetch code path to the mainnet endpoint exists. Tunnel failure = refusal.</td></tr>
+<tr><td>BSC testnet read-only RPC (chain 97), 7 whitelisted methods + presets</td><td><span class="tag2 mix">mixnet</span></td><td>Same whitelist, same fail-closed guard.</td></tr>
+<tr><td>Mixnet exit-IP measurement (IP echo via mixFetch)</td><td><span class="tag2 mix">mixnet</span></td><td>Proves what the RPC provider sees.</td></tr>
+<tr><td>Nym tunnel setup (gateways / mix nodes)</td><td><span class="tag2 mix">mixnet</span></td><td>Hosts chosen by the mix-fetch SDK at runtime; not exposed to page code, reported as one SDK-managed entry.</td></tr>
+<tr><td>Static page + bundle + recorded proof files (GitHub Pages, same origin)</td><td><span class="tag2 direct">direct</span></td><td>Before any tunnel exists. Bundle now loads on demand only (see bundle note in section B).</td></tr>
+<tr><td>Direct-IP comparison (IP echo, plain fetch)</td><td><span class="tag2 direct">direct</span></td><td>Intentional and labelled — you cannot prove the IPs differ without measuring yours. Reveals your IP to the echo service only.</td></tr>
+<tr><td>Direct testnet latency baseline (eth_blockNumber, plain fetch)</td><td><span class="tag2 direct">direct</span></td><td>Intentional, labelled, testnet only. There is no direct mainnet baseline — mainnet is never contacted directly.</td></tr>
+<tr><td>Wallet connection, signing, sending transactions, any write method</td><td><span class="tag2 no">not supported</span></td><td>No code path exists. Whitelist is exactly: eth_blockNumber, eth_chainId, eth_gasPrice, eth_getBalance, eth_getTransactionCount, eth_getCode, eth_getBlockByNumber.</td></tr>
+<tr><td>eth_call / eth_estimateGas / subscriptions / websockets / arbitrary RPC</td><td><span class="tag2 no">not supported</span></td><td>Outside the whitelist; refused before anything is sent.</td></tr>
+<tr><td>Fallback to direct RPC when the tunnel fails</td><td><span class="tag2 no">not supported</span></td><td>Fail-closed by design — see section C. A query that cannot go through the mixnet does not go at all.</td></tr>
+</tbody></table></div></div>
+
+<h3 style="margin:28px 0 6px">B · Routing evidence — recorded proof, visible immediately, no tunnel wait</h3>
 <p class="lede">Static snapshot from the real local run recorded in <code>proof.json</code> on 17 Dec 2026, 12:35–12:36 UTC (endpoint <code>https://bsc-testnet-rpc.publicnode.com</code>). These are recorded values, not a live measurement — run the proof below to measure your own session.</p>
 <div class="grid">
 <div class="card"><div class="k">Direct IP (recorded)</div><div class="v">104.29.194.34</div><div class="s">Measured outside the mixnet, 17 Dec 2026</div></div>
@@ -88,9 +106,42 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <div class="card"><div class="k">Fail-closed demonstration (recorded)</div><div class="v">Refused ×2</div><div class="s">Before tunnel setup and with a simulated tunnel failure: query refused, 0 direct fetches during each refusal, mainnet RPC never contacted directly</div></div>
 </div>
 <div class="alert ok show" role="note">Recorded verdict (mainnet, 20 Dec 2026): direct 104.29.192.132 ≠ mixnet exit 128.127.180.85, mainnet block 140,352,837 answered through the tunnel, and the fail-closed guard refused both tunnel-less attempts without any direct fallback.</div>
+<img class="proofimg" src="proof.svg" alt="Recorded MixRPC mainnet proof snapshot: direct IP 104.29.192.132, mixnet exit IP 128.127.180.85, BSC mainnet block 140352837 via mixnet, fail-closed refused twice with zero direct fetches" width="1200" height="630">
+<p class="lede">Static proof snapshot image (<code>proof.svg</code>, generated from <code>proof-mainnet.json</code> by <code>scripts/make-proof-assets.mjs</code>) — readable with JavaScript disabled and before any tunnel exists. It is a recorded snapshot, not a live measurement.</p>
+<p class="lede"><b>Bundle load, measured and trimmed (20 Dec 2026).</b> The app bundle inlines the Nym WASM: 18,469,347 raw chars in 12 parts at measurement time (18,471,707 after this update added the Markdown export), 6,578,930 gzip bytes on the wire, 6.31 s wall fetched in parallel from the build VM. It used to download eagerly on every page view. Now it loads <b>on demand</b> (clicking Run / the network panel / export, or scrolling the console into view), so initial load is just this page + loader (~13.5 KB gzip) and the static proof above is readable immediately. The bundle itself cannot shrink much without dropping the mixnet WASM — gzip+base64 re-encoding was measured and rejected because it would <i>increase</i> wire size (8.66 MB vs 6.50 MB gzip). Your own bundle load time is shown in the live log and included in exported proof.</p>
+
+<h3 style="margin:28px 0 6px">C · Fail-closed bypass tests — tunnel failure must never leak to direct</h3>
+<div class="panel"><div class="tablewrap"><table>
+<thead><tr><th>Test</th><th>Expected</th><th>Recorded result (20 Dec 2026)</th></tr></thead><tbody>
+<tr><td>Mainnet query before tunnel setup</td><td>Refused, endpoint not contacted</td><td class="okText">Refused (FAIL-CLOSED), 0 direct fetches during refusal</td></tr>
+<tr><td>Mainnet query with simulated tunnel failure after a working tunnel</td><td>Refused, no silent direct retry</td><td class="okText">Refused (FAIL-CLOSED), 0 direct fetches during refusal</td></tr>
+<tr><td>Direct mainnet call attempted in code (defence in depth)</td><td>Rejected before sending</td><td class="okText">Guard present and covered by <code>npm test</code>; mainnet RPC contacted directly: false in the recorded run</td></tr>
+<tr><td>Panel query before the app bundle loads / if bundle load fails</td><td>Refused by the inline stub</td><td class="okText">Inline handler refuses with a FAIL-CLOSED message; nothing is sent</td></tr>
+<tr><td>Non-whitelisted method (e.g. a write method)</td><td>Refused before sending</td><td class="okText">Whitelist check is the first step of every query path; covered by <code>npm test</code></td></tr>
+</tbody></table></div>
+<p class="lede" style="margin:12px 0 0">Reproduce the first two with <code>npm run proof:mainnet</code> (writes <code>proof-mainnet.json</code>); the rest with <code>npm test</code> (offline). Honest limit: these tests prove the app's own code paths refuse — they cannot prove a modified copy of the page would.</p></div>
+
+<h3 style="margin:28px 0 6px">D · What MixRPC does NOT hide (plain)</h3>
+<div class="panel"><ul class="check">
+<li class="fail"><span class="ic">!</span><div><b>Query content</b><span>The RPC endpoint still sees which address you asked about and which method. Only your IP is hidden.</span></div></li>
+<li class="fail"><span class="ic">!</span><div><b>Timing</b><span>The endpoint sees when queries arrive; correlating query time with on-chain action time is still possible.</span></div></li>
+<li class="fail"><span class="ic">!</span><div><b>Address reuse</b><span>Querying the same address repeatedly is linkable by content even with the IP hidden.</span></div></li>
+<li class="fail"><span class="ic">!</span><div><b>Browser fingerprint &amp; the direct-IP check</b><span>Fingerprinting is not addressed. The labelled direct-IP comparison intentionally reveals your IP to the IP echo service so you can verify the difference.</span></div></li>
+<li class="fail"><span class="ic">!</span><div><b>On-chain data</b><span>Addresses, amounts and transactions on-chain are public as always. MixRPC protects network metadata for read-only queries — nothing else.</span></div></li>
+</ul></div>
+
+<h3 style="margin:28px 0 6px">E · Download the proof / reproduce it</h3>
+<div class="dlrow">
+<a href="proof-report.json" download>proof-report.json</a>
+<a href="proof-report.md" download>proof-report.md</a>
+<a href="proof-mainnet.json" download>proof-mainnet.json</a>
+<a href="proof.json" download>proof.json (testnet)</a>
+<a href="proof.svg" download>proof.svg (snapshot)</a>
+</div>
+<p class="lede">Static downloads, no JavaScript needed. Or reproduce live: <code>npm run proof</code> (testnet), <code>npm run proof:mainnet</code> (mainnet via mixnet + fail-closed), <code>npm test</code> (offline checks). IPs and block height will differ on your run — the claim is <i>different IP + successful RPC through the tunnel + refusal without it</i>, not those specific values. The live panels below also export your own session proof as JSON or Markdown.</p>
 
 <h2>BSC mainnet — read-only query via mixnet (fail-closed)</h2>
-<p class="lede"><b>Read-only, no wallet, no transaction — and mixnet-only.</b> Choose mainnet (chain 56) or testnet (chain 97) and run a whitelisted public query: chain ID, block number, gas price, or the balance of any public address. Every query in this panel travels through the Nym mixnet tunnel, so the endpoint sees a mixnet exit IP, not yours. <b>Fail-closed:</b> if the tunnel cannot be established, the query is refused with a clear message — it is never silently retried over a direct connection, and there is no direct-fetch code path to the mainnet endpoint in this app. There is no wallet connection, no signing, and no code path that can send a transaction. First query builds the tunnel and can take a minute or more.</p>
+<p class="lede"><b>Read-only, no wallet, no transaction — and mixnet-only.</b> Choose mainnet (chain 56) or testnet (chain 97) and run any of the seven whitelisted public queries — the same read-only whitelist on both networks. Every query in this panel travels through the Nym mixnet tunnel, so the endpoint sees a mixnet exit IP, not yours. <b>Fail-closed:</b> if the tunnel cannot be established, the query is refused with a clear message — it is never silently retried over a direct connection, and there is no direct-fetch code path to the mainnet endpoint in this app. There is no wallet connection, no signing, and no code path that can send a transaction. First query builds the tunnel and can take a minute or more.</p>
 <div class="grid">
 <div class="card"><div class="k">Mainnet via mixnet (recorded)</div><div class="v">Block 140,352,837</div><div class="s">20 Dec 2026, 07:26 WIB · eth_blockNumber via Nym mixnet to https://bsc-rpc.publicnode.com</div></div>
 <div class="card"><div class="k">Mainnet chain ID via mixnet (recorded)</div><div class="v">56</div><div class="s">eth_chainId returned 0x38 through the tunnel, same run</div></div>
@@ -107,9 +158,12 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <option value="eth_chainId">eth_chainId</option>
 <option value="eth_gasPrice">eth_gasPrice</option>
 <option value="eth_getBalance">eth_getBalance (public address)</option>
+<option value="eth_getTransactionCount">eth_getTransactionCount (public address)</option>
+<option value="eth_getCode">eth_getCode (public address)</option>
+<option value="eth_getBlockByNumber">eth_getBlockByNumber (latest)</option>
 </select></div>
 </div>
-<label for="netAddr">Public address (only for eth_getBalance)</label>
+<label for="netAddr">Public address (for balance / nonce / code queries)</label>
 <input id="netAddr" value="0xa63f99C11D3ADfF1158a1ADd86C83c9BF24fB6a2" spellcheck="false" autocomplete="off">
 <div class="btnrow"><button id="netRun" type="button">Run read-only query via mixnet</button></div>
 <div class="alert" id="netError" role="alert"></div>
@@ -120,12 +174,35 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 // handler (app/main.js sets netRun.onclick), this panel REFUSES every query.
 // There is deliberately no direct-fetch fallback here or anywhere else for
 // mainnet: a query that cannot go through the mixnet does not go at all.
-document.getElementById('netRun').onclick = function () {
+function refuseNetQuery() {
   var err = document.getElementById('netError');
   err.className = 'alert show err';
-  err.textContent = 'FAIL-CLOSED: the mixnet app bundle has not loaded (or failed to load), so this query is refused. No direct fallback was attempted and the RPC endpoint was not contacted. Reload the page; if the bundle keeps failing, the panel stays closed by design.';
+  err.textContent = 'FAIL-CLOSED: the mixnet app bundle could not be loaded, so this query is refused. No direct fallback was attempted and the RPC endpoint was not contacted. Reload the page; if the bundle keeps failing, the panel stays closed by design.';
   document.getElementById('netResult').textContent = 'Query refused (fail-closed). Nothing was sent.';
+}
+document.getElementById('netRun').onclick = function () {
+  // Bundle loads on demand; the query itself only ever runs inside the
+  // bundle's mixnet handler. If loading fails, refuse — never go direct.
+  if (!window.__loadMixrpcBundle) { refuseNetQuery(); return; }
+  var btn = document.getElementById('netRun');
+  btn.disabled = true; btn.textContent = 'Loading mixnet app…';
+  window.__loadMixrpcBundle().then(function () {
+    btn.disabled = false; btn.textContent = 'Run read-only query via mixnet';
+    btn.click(); // now wired to the real mixnet handler by app/main.js
+  }).catch(function () {
+    btn.disabled = false; btn.textContent = 'Run read-only query via mixnet';
+    refuseNetQuery();
+  });
 };
+// Same on-demand load for the proof-run and export buttons.
+['run', 'exportProof', 'exportProof2', 'exportProofMd', 'copy'].forEach(function (id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('click', function () {
+    if (window.__mixrpcReady || !window.__loadMixrpcBundle) return;
+    window.__loadMixrpcBundle().then(function () { el.click(); }).catch(function () {});
+  });
+});
 </script>
 
 <h2>1 · IP proof panel</h2>
@@ -170,11 +247,12 @@ document.getElementById('netRun').onclick = function () {
 </select></div>
 </div>
 <label>One-click presets — BSC testnet, read-only, mixnet only</label>
-<div class="presets" id="presets"></div>
+<div class="presets" id="presets"><span class="muted">Presets appear when the app bundle loads (on demand — scroll here or press Run). Static proof above needs no bundle.</span></div>
 <div class="btnrow">
-<button id="run" disabled>Loading bundle…</button>
+<button id="run" type="button">Load app &amp; run mixnet proof</button>
 <button id="exportProof" class="ghost" type="button">Export proof JSON</button>
 <button id="copy" class="ghost" type="button">Copy proof JSON</button>
+<button id="exportProofMd" class="ghost" type="button">Export proof Markdown</button>
 </div>
 <div class="alert" id="errorBox" role="alert"></div>
 <label>Last result</label><pre id="result">No run yet. First run builds the Nym tunnel and can take a minute or more — that delay is the mixnet, not a hang.</pre>

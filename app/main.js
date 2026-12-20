@@ -391,12 +391,17 @@ async function runPreset(preset, btnEl) {
 // This replaces the inline refusal handler in index.html once the bundle has
 // loaded. If the bundle never loads, the inline handler refuses the query.
 // Either way there is no direct path: tunnel failure = refusal, full stop.
-const NET_PANEL_METHODS = new Set(['eth_blockNumber', 'eth_chainId', 'eth_gasPrice', 'eth_getBalance']);
+// Same seven-method read-only whitelist as everywhere else — the panel is a
+// network selector (testnet 97 / mainnet 56), not a second, wider surface.
+const NET_PANEL_METHODS = new Set(Object.keys(READ_METHODS));
 function describeNetResult(method, result, network) {
   if (method === 'eth_blockNumber') return 'Block ' + parseInt(result, 16).toLocaleString('en-US');
   if (method === 'eth_chainId') { const c = parseInt(result, 16); return 'Chain ' + c + (c === network.chainId ? ' ✓ ' + network.label : ' — unexpected chain!'); }
   if (method === 'eth_gasPrice') return (Number(BigInt(result)) / 1e9).toFixed(4) + ' gwei (' + BigInt(result).toString() + ' wei)';
   if (method === 'eth_getBalance') return (Number(BigInt(result)) / 1e18).toFixed(6) + ' ' + network.unit + ' (' + BigInt(result).toString() + ' wei)';
+  if (method === 'eth_getTransactionCount') return parseInt(result, 16) + ' transactions sent';
+  if (method === 'eth_getCode') return result === '0x' ? 'No contract code (externally owned account)' : ((result.length - 2) / 2) + ' bytes of contract code';
+  if (method === 'eth_getBlockByNumber') return result && result.number ? 'Block ' + parseInt(result.number, 16).toLocaleString('en-US') + ' · ' + (Array.isArray(result.transactions) ? result.transactions.length : 0) + ' txs' : 'No block returned';
   return String(result);
 }
 async function runNetQuery() {
@@ -410,7 +415,7 @@ async function runNetQuery() {
     showAlert('netError', 'err', 'Method not on the read-only whitelist. Nothing was sent.');
     return;
   }
-  if (method === 'eth_getBalance' && !validAddress(addr)) {
+  if (ADDRESS_METHODS.has(method) && !validAddress(addr)) {
     showAlert('netError', 'err', 'Invalid address: expected 0x followed by 40 hex characters. Nothing was sent.');
     return;
   }
@@ -460,6 +465,7 @@ function buildProof() {
     history: state.history,
     networks: { testnet: NETWORKS.testnet, mainnet: NETWORKS.mainnet },
     failClosed: 'Mixnet queries are refused when the tunnel is unavailable; there is no direct fallback, and BSC mainnet is mixnet-only by construction.',
+    bundleLoadMs: window.__mixrpcBundleLoadMs || null,
     routingReport: state.routing,
     scope: 'Read-only BSC testnet (97) and mainnet (56) RPC via Nym mixnet, fail-closed. No wallet, no signing, no transaction, no funds.',
   };
@@ -476,6 +482,46 @@ function exportProof() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   log('Proof JSON exported (' + state.history.length + ' history entries included).');
+}
+
+function buildProofMarkdown() {
+  const p = buildProof();
+  const lines = [
+    '# MixRPC proof report', '',
+    '- Exported: ' + p.exportedAt,
+    '- Scope: ' + p.scope,
+    '- Fail-closed: ' + p.failClosed,
+    '- Direct IP: ' + (p.directIp || 'not measured this session'),
+    '- Mixnet exit IP: ' + (p.mixExitIp || 'not measured this session'),
+    '- IP proof holds: ' + (p.ipProofHolds ? 'yes (IPs differ)' : 'not proven this session'),
+    '- Tunnel setup: ' + fmtMs(p.tunnelSetupMs),
+    '- Latency direct / mixnet: ' + fmtMs(p.latency.directMs) + ' / ' + fmtMs(p.latency.mixMs),
+    '- Calls ok/failed: ' + p.calls.ok + '/' + p.calls.failed, '',
+    '## Routing report', '',
+    '| Time | Destination | Transport | Purpose |', '|---|---|---|---|',
+    ...p.routingReport.map((r) => '| ' + r.time + ' | ' + r.destination + ' | ' + r.transport + ' | ' + r.purpose + ' |'),
+    '', '## Session history', '',
+    '| Time | Transport | Method | Latency | Result |', '|---|---|---|---|---|',
+    ...(p.history.length ? p.history.map((h) => '| ' + h.time + ' | ' + h.transport + ' | ' + h.method + ' | ' + fmtMs(h.ms) + ' | ' + (h.status === 'ok' ? (h.summary || 'ok') : 'error: ' + (h.errorKind || '')) + ' |') : ['| — | — | no queries this session | — | — |']),
+    '', '## Honest limitations', '',
+    '- Hides the client IP from the RPC provider only. Query content (which address) and timing remain visible to the endpoint.',
+    '- Address reuse remains linkable by content. Browser fingerprinting is not addressed.',
+    '- Read-only whitelist on BSC testnet (97) and mainnet (56); no wallet, no signing, no transaction.',
+    '', 'Recorded static proofs: proof.json (testnet) and proof-mainnet.json (mainnet via mixnet + fail-closed).',
+  ];
+  return lines.join('\n') + '\n';
+}
+function exportProofMarkdown() {
+  const blob = new Blob([buildProofMarkdown()], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mixrpc-proof-' + new Date().toISOString().replace(/[:.]/g, '-') + '.md';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  log('Proof Markdown exported.');
 }
 
 // ---------- Privacy Coach ------------------------------------------------------
@@ -529,12 +575,14 @@ $('copy').addEventListener('click', async () => {
 });
 $('exportProof').addEventListener('click', exportProof);
 $('exportProof2').addEventListener('click', exportProof);
+const mdBtn = $('exportProofMd'); if (mdBtn) mdBtn.addEventListener('click', exportProofMarkdown);
 $('clearHistory').addEventListener('click', () => {
   state.history = [];
   renderHistory();
   log('Session history cleared from memory.');
 });
 const presetBox = $('presets');
+presetBox.innerHTML = '';
 PRESETS.forEach((p) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -567,5 +615,6 @@ fetch('proof.json')
 $('run').disabled = false;
 $('run').textContent = 'Run mixnet proof';
 setStatus('', 'Ready — tunnel starts on first run');
-log('App bundle v3 loaded (mainnet via mixnet, fail-closed). Tunnel starts on first run.');
+window.__mixrpcReady = true;
+log('App bundle v3 loaded (mainnet via mixnet, fail-closed)' + (window.__mixrpcBundleLoadMs ? ' in ' + fmtMs(window.__mixrpcBundleLoadMs) : '') + '. Tunnel starts on first run.');
 renderCoach(); renderConn(); renderHistory(); renderLatency();
