@@ -9,8 +9,14 @@ testnet RPC** through the [Nym mixnet](https://nym.com) using
 so the RPC provider sees a mixnet exit IP instead of yours.
 
 Built for the **Nym track of the BNB Chain Privacy Hackathon**.
-No wallet connection, no signing, no funds, no mainnet — by design there is no
-code path that can send a transaction.
+No wallet connection, no signing, no funds — by design there is no
+code path that can send a transaction. The demo page also carries a static
+recorded-proof snapshot (from `proof.json`, 17 Dec 2026) and a **BSC mainnet
+read-only public query panel** (chain 56; testnet chain 97 selectable):
+whitelisted public reads only — read-only, no wallet, no transaction. That
+panel queries the public RPC endpoint directly from the browser, not through
+the mixnet, and is labelled as such on the page; the mixnet privacy path
+remains BSC testnet.
 
 ## What it does
 
@@ -110,8 +116,10 @@ tunnel*, not those specific values.
 - **No browser-fingerprint protection**, and the direct-IP comparison call
   intentionally reveals your IP to the IP echo service so you can verify the
   difference yourself.
-- **Testnet, read-only.** BSC testnet (chain 97) via a public endpoint;
-  whitelisted read methods only. No wallet, no signing, no mainnet, no spend.
+- **Read-only everywhere.** Mixnet path: BSC testnet (chain 97) via a public
+  endpoint. Mainnet panel: BSC mainnet (chain 56) public reads only, direct
+  public RPC (not mixnet), labelled on the page. Whitelisted read methods
+  only. No wallet, no signing, no transaction, no spend on any network.
 - **Latency is real.** Mixnet routing is slower than direct RPC, especially
   tunnel setup on first run. Timeouts are explicit in the UI.
 - **Timeouts stop waiting, not the request.** `mixFetch` exposes no reliable

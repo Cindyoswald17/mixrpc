@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="MixRPC routes read-only BNB Smart Chain testnet RPC through the Nym mixnet so the RPC provider sees a mixnet exit IP, not yours.">
+<meta name="description" content="MixRPC routes read-only BNB Smart Chain testnet RPC through the Nym mixnet so the RPC provider sees a mixnet exit IP, not yours. Includes a BSC mainnet read-only public query panel: no wallet, no transaction.">
 <title>MixRPC — BNB Chain RPC through the Nym mixnet</title>
 <style>
 :root{--bg:#04100d;--bg2:#071a15;--card:#0a211b;--card2:#0d2a21;--line:#1b4a3e;--line2:#256552;--txt:#f0fff8;--mut:#96beaf;--acc:#34ffaa;--acc2:#0f3;--warn:#ffd166;--err:#ff7a90;--radius:18px}
@@ -66,9 +66,92 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <section class="hero">
 <div class="tag">NYM TRACK • BNB CHAIN PRIVACY HACKATHON</div>
 <h1>Your wallet queries.<br>Not your <em>IP address</em>.</h1>
-<p class="sub">Every RPC call normally tells the provider your IP, your address, and when you asked. MixRPC routes read-only BNB Smart Chain testnet RPC through the Nym mixnet with <code>@nymproject/mix-fetch</code>, so the provider sees a mixnet exit IP instead of yours. No wallet connection, no signing, no funds, no mainnet.</p>
-<div class="badges"><span class="badge"><b>Network</b> BSC testnet (chain 97)</span><span class="badge"><b>Transport</b> Nym mixnet · mix-fetch 3.1.2</span><span class="badge"><b>Mode</b> read-only whitelist</span><span class="badge"><b>Keys</b> none, ever</span></div>
+<p class="sub">Every RPC call normally tells the provider your IP, your address, and when you asked. MixRPC routes read-only BNB Smart Chain testnet RPC through the Nym mixnet with <code>@nymproject/mix-fetch</code>, so the provider sees a mixnet exit IP instead of yours. A separate BSC mainnet panel below answers public read-only queries only. No wallet connection, no signing, no funds, no transactions on any network.</p>
+<div class="badges"><span class="badge"><b>Mixnet proof</b> BSC testnet (chain 97)</span><span class="badge"><b>Mainnet panel</b> BSC mainnet (chain 56) · read-only, no wallet, no transaction</span><span class="badge"><b>Transport</b> Nym mixnet · mix-fetch 3.1.2</span><span class="badge"><b>Mode</b> read-only whitelist</span><span class="badge"><b>Keys</b> none, ever</span></div>
 </section>
+
+<h2>Recorded proof — visible immediately, no tunnel wait</h2>
+<p class="lede">Static snapshot from the real local run recorded in <code>proof.json</code> on 17 Dec 2026, 12:35–12:36 UTC (endpoint <code>https://bsc-testnet-rpc.publicnode.com</code>). These are recorded values, not a live measurement — run the proof below to measure your own session.</p>
+<div class="grid">
+<div class="card"><div class="k">Direct IP (recorded)</div><div class="v">104.29.194.34</div><div class="s">Measured outside the mixnet, 17 Dec 2026</div></div>
+<div class="card"><div class="k">Mixnet exit IP (recorded)</div><div class="v">156.244.31.202</div><div class="s">What the RPC provider saw — a different IP</div></div>
+<div class="card"><div class="k">BSC testnet block via mixnet</div><div class="v">149,003,391</div><div class="s">eth_blockNumber through the tunnel, HTTP 200</div></div>
+<div class="card"><div class="k">Balance via mixnet</div><div class="v">0.099894 tBNB</div><div class="s">eth_getBalance through the tunnel (99,893,885,800,000,000 wei)</div></div>
+</div>
+<div class="alert ok show" role="note">Recorded verdict: direct 104.29.194.34 ≠ mixnet exit 156.244.31.202. Full record in <code>proof.json</code> at the bottom of this page.</div>
+
+<h2>BSC mainnet — read-only public query</h2>
+<p class="lede"><b>Read-only, no wallet, no transaction.</b> Choose testnet (chain 97) or mainnet (chain 56) and run a whitelisted public query: chain ID, block number, gas price, or the balance of any public address. There is no wallet connection, no signing, and no code path that can send a transaction. Honest transport note: this panel queries the public RPC endpoint directly from your browser, <b>not</b> through the Nym mixnet, so the endpoint sees your IP for this panel only — query public data here, and use the mixnet proof below for the privacy path.</p>
+<div class="grid">
+<div class="card"><div class="k">Mainnet snapshot (recorded)</div><div class="v">Block 140,349,303</div><div class="s">20 Dec 2026, 07:00 WIB · eth_blockNumber via https://bsc-rpc.publicnode.com</div></div>
+<div class="card"><div class="k">Mainnet chain ID (recorded)</div><div class="v">56</div><div class="s">eth_chainId returned 0x38, same check</div></div>
+<div class="card"><div class="k">Mainnet gas price (recorded)</div><div class="v">0.05 gwei</div><div class="s">eth_gasPrice returned 50,000,000 wei, same check</div></div>
+</div>
+<div class="panel">
+<div class="row">
+<div><label for="netSelect">Network — read-only, no wallet, no transaction</label><select id="netSelect">
+<option value="mainnet" selected>BSC mainnet (chain 56) — read-only</option>
+<option value="testnet">BSC testnet (chain 97) — read-only</option>
+</select></div>
+<div><label for="netMethod">Public read-only method</label><select id="netMethod">
+<option value="eth_blockNumber">eth_blockNumber</option>
+<option value="eth_chainId">eth_chainId</option>
+<option value="eth_gasPrice">eth_gasPrice</option>
+<option value="eth_getBalance">eth_getBalance (public address)</option>
+</select></div>
+</div>
+<label for="netAddr">Public address (only for eth_getBalance)</label>
+<input id="netAddr" value="0xa63f99C11D3ADfF1158a1ADd86C83c9BF24fB6a2" spellcheck="false" autocomplete="off">
+<div class="btnrow"><button id="netRun" type="button">Run read-only query</button></div>
+<div class="alert" id="netError" role="alert"></div>
+<label>Result</label><pre id="netResult">No query yet. Read-only only: this panel cannot connect a wallet, sign, or send a transaction.</pre>
+</div>
+<script>
+(function(){
+  var NETS={
+    mainnet:{label:'BSC mainnet (chain 56)',chainId:56,rpc:'https://bsc-rpc.publicnode.com',unit:'BNB'},
+    testnet:{label:'BSC testnet (chain 97)',chainId:97,rpc:'https://bsc-testnet-rpc.publicnode.com',unit:'tBNB'}
+  };
+  var METHODS={eth_blockNumber:1,eth_chainId:1,eth_gasPrice:1,eth_getBalance:1};
+  function $(id){return document.getElementById(id);}
+  function describe(method,result,net){
+    if(method==='eth_blockNumber')return 'Block '+parseInt(result,16).toLocaleString('en-US');
+    if(method==='eth_chainId'){var c=parseInt(result,16);return 'Chain '+c+(c===net.chainId?' \u2713 '+net.label:' \u2014 unexpected chain!');}
+    if(method==='eth_gasPrice')return (Number(BigInt(result))/1e9).toFixed(4)+' gwei ('+BigInt(result).toString()+' wei)';
+    if(method==='eth_getBalance')return (Number(BigInt(result))/1e18).toFixed(6)+' '+net.unit+' ('+BigInt(result).toString()+' wei)';
+    return String(result);
+  }
+  $('netRun').addEventListener('click',async function(){
+    var net=NETS[$('netSelect').value],method=$('netMethod').value,addr=$('netAddr').value.trim();
+    var err=$('netError');err.className='alert';err.textContent='';
+    if(!net||!METHODS[method]){err.className='alert show err';err.textContent='Method not on the read-only whitelist. Nothing was sent.';return;}
+    var params=[];
+    if(method==='eth_getBalance'){
+      if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){err.className='alert show err';err.textContent='Invalid address: expected 0x followed by 40 hex characters. Nothing was sent.';return;}
+      params=[addr,'latest'];
+    }
+    var btn=$('netRun');btn.disabled=true;btn.textContent='Querying\u2026';
+    var started=performance.now();
+    try{
+      var ctrl=new AbortController();var timer=setTimeout(function(){ctrl.abort();},20000);
+      var res=await fetch(net.rpc,{method:'POST',headers:{'Content-Type':'application/json'},signal:ctrl.signal,
+        body:JSON.stringify({jsonrpc:'2.0',id:Date.now(),method:method,params:params})});
+      clearTimeout(timer);
+      if(!res.ok)throw new Error('HTTP '+res.status+' from '+net.rpc);
+      var json=await res.json();
+      if(json.error)throw new Error('RPC error '+json.error.code+': '+json.error.message);
+      if(!('result' in json))throw new Error('Response had no result field. Treated as failure, not success.');
+      var ms=Math.round(performance.now()-started);
+      $('netResult').textContent=JSON.stringify({network:net.label,rpc:net.rpc,method:method,
+        params:params,result:json.result,summary:describe(method,json.result,net),latencyMs:ms,
+        mode:'read-only, no wallet, no transaction',transport:'direct public RPC (not mixnet)'},null,2);
+    }catch(e){
+      err.className='alert show err';
+      err.textContent='Query failed: '+(e&&e.name==='AbortError'?'timed out after 20s':(e&&e.message?e.message:String(e)))+'. No result was faked; retrying is safe \u2014 every call here is read-only.';
+    }finally{btn.disabled=false;btn.textContent='Run read-only query';}
+  });
+})();
+</script>
 
 <h2>1 · IP proof panel</h2>
 <p class="lede">One run fetches your public IP directly, then again through the mixnet, then queries BSC testnet through the same tunnel. If the two IPs differ, the RPC provider cannot see the first one.</p>
@@ -158,7 +241,18 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 
 <h2>Published proof (proof.json)</h2>
 <p class="lede">Recorded from a real local run of <code>npm run proof</code>. Re-run it yourself to reproduce; IPs and block height will differ.</p>
-<pre id="proof">Loading proof.json…</pre>
+<pre id="proof">{
+  "startedAt": "2026-12-17T12:35:04.572Z",
+  "rpc": "https://bsc-testnet-rpc.publicnode.com",
+  "directIp": "104.29.194.34",
+  "mixExitIp": "156.244.31.202",
+  "mixIpStatus": 200,
+  "rpcStatus": 200,
+  "blockNumberHex": "0x8e19c7f",
+  "blockNumber": 149003391,
+  "employerBalanceWei": "0x162e4f5ba57aa00",
+  "finishedAt": "2026-12-17T12:36:22.839Z"
+}</pre>
 
-<footer>Honest scope: network-metadata privacy for read-only RPC on BSC testnet. MixRPC does not hide on-chain addresses or amounts, does not anonymise a reused address, never connects a wallet, never signs, and never touches mainnet or funds. Built for the Nym track of the BNB Chain Privacy Hackathon.</footer>
+<footer>Honest scope: network-metadata privacy for read-only RPC on BSC testnet via the Nym mixnet, plus a clearly-labelled BSC mainnet read-only public query panel (direct public RPC, not mixnet). MixRPC does not hide on-chain addresses or amounts, does not anonymise a reused address, never connects a wallet, never signs, and never sends a transaction or touches funds on any network. Built for the Nym track of the BNB Chain Privacy Hackathon.</footer>
 </main><script src="loader.js"></script></body></html>
