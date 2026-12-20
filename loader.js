@@ -42,15 +42,40 @@
         const manifest = await manifestRes.json();
         const names = Array.from({ length: manifest.parts }, (_, i) =>
           `bundle/part-${String(i + 1).padStart(2, "0")}.txt`);
+        // Repeat-load trim: parts are cached in Cache Storage keyed by the
+        // bundle SHA-256, so a returning visitor downloads ~0 bundle bytes
+        // instead of ~6.5 MB gzip again (GitHub Pages cache is only 600 s).
+        // Integrity is verified either way: size + SHA-256 of the
+        // reassembled code must match the manifest before anything runs.
+        const cacheName = manifest.sha256 ? "mixrpc-bundle-" + manifest.sha256.slice(0, 16) : null;
+        let cache = null, fromCache = 0;
+        try { if (cacheName && "caches" in window) cache = await caches.open(cacheName); } catch { cache = null; }
         log(`Loading app bundle on demand (${manifest.parts} parts, ${manifest.chars} chars)…`);
         const texts = await Promise.all(names.map(async (name) => {
-          const r = await fetch(new URL(name, base));
+          const url = new URL(name, base);
+          if (cache) {
+            const hit = await cache.match(url).catch(() => null);
+            if (hit) { fromCache++; return hit.text(); }
+          }
+          const r = await fetch(url);
           if (!r.ok) throw new Error(name + " HTTP " + r.status);
-          return r.text();
+          const text = await r.text();
+          if (cache) cache.put(url, new Response(text)).catch(() => {});
+          return text;
         }));
         const code = texts.join("");
         if (manifest.chars && code.length !== manifest.chars)
           throw new Error(`bundle size mismatch: got ${code.length}, expected ${manifest.chars}`);
+        if (manifest.sha256 && crypto && crypto.subtle) {
+          const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
+          const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+          if (hex !== manifest.sha256) {
+            if (cache) caches.delete(cacheName).catch(() => {});
+            throw new Error("bundle SHA-256 mismatch — refusing to run unverified code (fail-closed)");
+          }
+        }
+        window.__mixrpcBundleFromCache = fromCache;
+        if (fromCache) log(`Bundle parts served from local cache: ${fromCache}/${names.length} (repeat load, ~0 bundle bytes downloaded).`);
         const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
         await new Promise((resolve, reject) => {
           const script = document.createElement("script");
