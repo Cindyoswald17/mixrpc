@@ -3,7 +3,7 @@
 MixRPC routes **read-only BNB Smart Chain RPC — testnet (chain 97) and
 mainnet (chain 56)** — through the [Nym mixnet](https://nym.com) so the RPC
 provider sees a mixnet exit IP instead of the user's IP. It is a static
-browser app: no backend, no wallet, no signing, no funds, and **fail-closed**:
+browser app: no backend, testnet-only wallet/burner signing, and **fail-closed**:
 tunnel failure refuses the query instead of falling back to a direct
 connection.
 
@@ -99,6 +99,6 @@ connection.
 - Does not address browser fingerprinting; the direct-IP comparison call
   intentionally reveals the IP to the echo service for verification.
 - Does not connect a wallet, sign, transact, or spend funds. Mainnet contact
-  is read-only RPC through the mixnet only, fail-closed.
+  is RPC/DNS/websocket through the mixnet only, fail-closed; the only write path is a locally signed BSC testnet (97) transaction broadcast via mixnet, mainnet signing refused in app/txcore.js and direct mainnet connections blocked by CSP connect-src.
 - Address reuse remains linkable by query content even with the IP hidden;
   the Privacy Coach says so in the UI.

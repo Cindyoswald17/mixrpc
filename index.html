@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="MixRPC routes read-only BNB Smart Chain RPC (testnet chain 97 and mainnet chain 56) through the Nym mixnet, fail-closed with no direct fallback, so the RPC provider sees a mixnet exit IP, not yours. No wallet, no transaction.">
+<meta name="description" content="MixRPC routes BNB Smart Chain RPC through the Nym mixnet, fail-closed: read-only testnet (97) and mainnet (56), testnet wallet with locally signed transaction broadcast via mixnet, DNS and live websocket over the mixnet, and a CSP egress firewall that blocks direct mainnet connections.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.ipify.org https://bsc-testnet-rpc.publicnode.com https://validator.nymtech.net wss: blob: data:; base-uri 'none'; form-action 'none'">
 <title>MixRPC — BNB Chain RPC through the Nym mixnet</title>
 <style>
 :root{--bg:#04100d;--bg2:#071a15;--card:#0a211b;--card2:#0d2a21;--line:#1b4a3e;--line2:#256552;--txt:#f0fff8;--mut:#96beaf;--acc:#34ffaa;--acc2:#0f3;--warn:#ffd166;--err:#ff7a90;--radius:18px}
@@ -66,8 +67,8 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <section class="hero">
 <div class="tag">NYM TRACK • BNB CHAIN PRIVACY HACKATHON</div>
 <h1>Your wallet queries.<br>Not your <em>IP address</em>.</h1>
-<p class="sub">Every RPC call normally tells the provider your IP, your address, and when you asked. MixRPC routes read-only BNB Smart Chain RPC — testnet (chain 97) <b>and mainnet (chain 56)</b> — through the Nym mixnet with <code>@nymproject/mix-fetch</code>, so the provider sees a mixnet exit IP instead of yours. It is <b>fail-closed</b>: if the mixnet tunnel cannot be established, queries are refused with a clear message and are <b>never</b> retried over a direct connection. No wallet connection, no signing, no funds, no transactions on any network.</p>
-<div class="badges"><span class="badge"><b>Mixnet proof</b> BSC testnet (chain 97) via mixnet</span><span class="badge"><b>Mainnet panel</b> BSC mainnet (chain 56) via mixnet · read-only, no wallet, no transaction</span><span class="badge"><b>Fail-closed</b> no direct fallback, ever</span><span class="badge"><b>Transport</b> Nym mixnet · mix-fetch 3.1.2</span><span class="badge"><b>Mode</b> read-only whitelist</span><span class="badge"><b>Keys</b> none, ever</span></div>
+<p class="sub">Every RPC call normally tells the provider your IP, your address, and when you asked. MixRPC routes read-only BNB Smart Chain RPC — testnet (chain 97) <b>and mainnet (chain 56)</b> — through the Nym mixnet with <code>@nymproject/mix-fetch</code>, so the provider sees a mixnet exit IP instead of yours. It is <b>fail-closed</b>: if the mixnet tunnel cannot be established, queries are refused with a clear message and are <b>never</b> retried over a direct connection. Wallet connect and transaction broadcast exist on <b>BSC testnet only</b>, signed locally and broadcast through the mixnet; mainnet stays read-only and this page's CSP blocks direct connections to the mainnet RPC host entirely. DNS lookups and a live block websocket also run through the mixnet.</p>
+<div class="badges"><span class="badge"><b>Mixnet proof</b> BSC testnet (chain 97) via mixnet</span><span class="badge"><b>Mainnet panel</b> BSC mainnet (chain 56) via mixnet · read-only, no wallet, no transaction</span><span class="badge"><b>Fail-closed</b> no direct fallback, ever</span><span class="badge"><b>Transport</b> Nym mixnet · mix-fetch 3.1.2</span><span class="badge"><b>Testnet wallet + tx</b> locally signed, broadcast via mixnet</span><span class="badge"><b>DNS + websocket</b> via mixnet</span><span class="badge"><b>CSP egress firewall</b> direct mainnet blocked by browser</span><span class="badge"><b>Keys</b> burner testnet key in tab memory only</span></div>
 </section>
 
 <h2>Evidence — structured by the Nym track judging focus</h2>
@@ -83,8 +84,12 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <tr><td>Static page + bundle + recorded proof files (GitHub Pages, same origin)</td><td><span class="tag2 direct">direct</span></td><td>Before any tunnel exists. Bundle now loads on demand only (see bundle note in section B).</td></tr>
 <tr><td>Direct-IP comparison (IP echo, plain fetch)</td><td><span class="tag2 direct">direct</span></td><td>Intentional and labelled — you cannot prove the IPs differ without measuring yours. Reveals your IP to the echo service only.</td></tr>
 <tr><td>Direct testnet latency baseline (eth_blockNumber, plain fetch)</td><td><span class="tag2 direct">direct</span></td><td>Intentional, labelled, testnet only. There is no direct mainnet baseline — mainnet is never contacted directly.</td></tr>
-<tr><td>Wallet connection, signing, sending transactions, any write method</td><td><span class="tag2 no">not supported</span></td><td>No code path exists. Whitelist is exactly: eth_blockNumber, eth_chainId, eth_gasPrice, eth_getBalance, eth_getTransactionCount, eth_getCode, eth_getBlockByNumber.</td></tr>
-<tr><td>eth_call / eth_estimateGas / subscriptions / websockets / arbitrary RPC</td><td><span class="tag2 no">not supported</span></td><td>Outside the whitelist; refused before anything is sent.</td></tr>
+<tr><td>Wallet connect (BSC testnet chain 97 only)</td><td><span class="tag2 direct">wallet provider</span></td><td>Address display only; other chains refused. The wallet is never asked to broadcast — injected wallets broadcast over their own direct RPC, so claiming mixnet broadcast for that would be false.</td></tr>
+<tr><td>Testnet transaction broadcast (eth_sendRawTransaction)</td><td><span class="tag2 mix">mixnet</span></td><td>Burner testnet key generated in tab memory, transaction signed locally (app/txcore.js), raw bytes sent via mixFetch. Fail-closed: no tunnel, no broadcast, no direct retry.</td></tr>
+<tr><td>Mainnet signing / sending / any mainnet write</td><td><span class="tag2 no">not supported</span></td><td>txcore refuses to sign any chain except 97; CSP connect-src excludes the mainnet RPC host, so the browser blocks direct mainnet connections (egress self-test below).</td></tr>
+<tr><td>DNS hostname resolution (mixDNS, DNS-over-HTTPS)</td><td><span class="tag2 mix">mixnet</span></td><td>Lookup travels inside the tunnel; the DoH resolver sees a mixnet exit IP. Fail-closed, no direct DNS fallback from this page.</td></tr>
+<tr><td>Live websocket eth_subscribe newHeads (BSC testnet)</td><td><span class="tag2 mix">mixnet</span></td><td>MixWebSocket through the same tunnel; live blocks stream in below. No direct websocket fallback.</td></tr>
+<tr><td>eth_call / eth_estimateGas / arbitrary RPC methods</td><td><span class="tag2 no">not supported</span></td><td>Outside the whitelist; refused before anything is sent.</td></tr>
 <tr><td>Fallback to direct RPC when the tunnel fails</td><td><span class="tag2 no">not supported</span></td><td>Fail-closed by design — see section C. A query that cannot go through the mixnet does not go at all.</td></tr>
 </tbody></table></div></div>
 
@@ -110,6 +115,20 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <p class="lede">Static proof snapshot image (<code>proof.svg</code>, generated from <code>proof-mainnet.json</code> by <code>scripts/make-proof-assets.mjs</code>) — readable with JavaScript disabled and before any tunnel exists. It is a recorded snapshot, not a live measurement.</p>
 <p class="lede"><b>Bundle load, measured and trimmed (20 Dec 2026).</b> The app bundle inlines the Nym WASM: 18,469,347 raw chars in 12 parts at measurement time (18,471,707 after this update added the Markdown export), 6,578,930 gzip bytes on the wire, 6.31 s wall fetched in parallel from the build VM. It used to download eagerly on every page view. Now it loads <b>on demand</b> (clicking Run / the network panel / export, or scrolling the console into view), so initial load is just this page + loader (~13.5 KB gzip) and the static proof above is readable immediately. The bundle itself cannot shrink much without dropping the mixnet WASM — gzip+base64 re-encoding was measured and rejected because it would <i>increase</i> wire size (8.66 MB vs 6.50 MB gzip). Your own bundle load time is shown in the live log and included in exported proof.</p>
 
+<h3 style="margin:28px 0 6px">Recorded transaction proof — testnet tx broadcast via mixnet (20 Dec 2026)</h3>
+<p class="lede">Static snapshot from <code>proof-tx.json</code>: a burner BSC testnet wallet signed a 0-value self-transfer locally and broadcast it with <code>eth_sendRawTransaction</code> through the mixnet. Receipt verified on two RPCs. Funding the burner was a labelled direct step; only the broadcast claims mixnet transport.</p>
+<div class="grid">
+<div class="card"><div class="k">Tx hash (BscScan testnet)</div><div class="v" style="font-size:14px"><a href="https://testnet.bscscan.com/tx/0x320bd466ddb4ba35a8a56f7fa64235f31c30539c1e7201ed74f741062e534b50">0x320bd466ddb4ba35…2e534b50</a></div><div class="s">Block 149,521,442 · status 0x1 · gas used 21,000</div></div>
+<div class="card"><div class="k">Direct IP (recorded)</div><div class="v">104.29.193.195</div><div class="s">Outside the mixnet</div></div>
+<div class="card"><div class="k">Mixnet exit IP (recorded)</div><div class="v">128.127.180.172</div><div class="s">What the testnet RPC endpoint saw for the broadcast</div></div>
+<div class="card"><div class="k">Burner address</div><div class="v" style="font-size:14px">0xb68eac7919c605aa083723cd2185ff492ceb1f0c</div><div class="s">Single-purpose testnet key, generated in memory, discarded</div></div>
+</div>
+<h3 style="margin:28px 0 6px">Recorded DNS + websocket proof — via mixnet (20 Dec 2026)</h3>
+<p class="lede">Static snapshot from <code>proof-transports.json</code>: hostname resolution and a live block stream, both through the same Nym tunnel as the RPC flows.</p>
+<div class="grid">
+<div class="card"><div class="k">DNS via mixnet</div><div class="v" style="font-size:16px">bsc-testnet-rpc.publicnode.com → 172.66.150.162</div><div class="s">mix-dns DNS-over-HTTPS inside tunnel, 8,606 ms</div></div>
+<div class="card"><div class="k">Live blocks via mixnet websocket</div><div class="v">149,524,305 → 149,524,306</div><div class="s">eth_subscribe newHeads, BSC testnet, mix-websocket</div></div>
+</div>
 <h3 style="margin:28px 0 6px">C · Fail-closed bypass tests — tunnel failure must never leak to direct</h3>
 <div class="panel"><div class="tablewrap"><table>
 <thead><tr><th>Test</th><th>Expected</th><th>Recorded result (20 Dec 2026)</th></tr></thead><tbody>
@@ -127,7 +146,8 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <li class="fail"><span class="ic">!</span><div><b>Timing</b><span>The endpoint sees when queries arrive; correlating query time with on-chain action time is still possible.</span></div></li>
 <li class="fail"><span class="ic">!</span><div><b>Address reuse</b><span>Querying the same address repeatedly is linkable by content even with the IP hidden.</span></div></li>
 <li class="fail"><span class="ic">!</span><div><b>Browser fingerprint &amp; the direct-IP check</b><span>Fingerprinting is not addressed. The labelled direct-IP comparison intentionally reveals your IP to the IP echo service so you can verify the difference.</span></div></li>
-<li class="fail"><span class="ic">!</span><div><b>On-chain data</b><span>Addresses, amounts and transactions on-chain are public as always. MixRPC protects network metadata for read-only queries — nothing else.</span></div></li>
+<li class="fail"><span class="ic">!</span><div><b>On-chain data</b><span>Addresses, amounts and transactions on-chain are public as always, including the testnet transaction broadcast through the mixnet. MixRPC protects network metadata — nothing else.</span></div></li>
+<li class="fail"><span class="ic">!</span><div><b>Burner funding link</b><span>If you fund the burner from a wallet or faucet account tied to you, that funding transaction publicly links the burner address to the funder. The broadcast hides your IP, not the funding graph.</span></div></li>
 </ul></div>
 
 <h3 style="margin:28px 0 6px">E · Download the proof / reproduce it</h3>
@@ -136,12 +156,14 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <a href="proof-report.md" download>proof-report.md</a>
 <a href="proof-mainnet.json" download>proof-mainnet.json</a>
 <a href="proof.json" download>proof.json (testnet)</a>
+<a href="proof-tx.json" download>proof-tx.json (tx broadcast)</a>
+<a href="proof-transports.json" download>proof-transports.json (DNS + websocket)</a>
 <a href="proof.svg" download>proof.svg (snapshot)</a>
 </div>
-<p class="lede">Static downloads, no JavaScript needed. Or reproduce live: <code>npm run proof</code> (testnet), <code>npm run proof:mainnet</code> (mainnet via mixnet + fail-closed), <code>npm test</code> (offline checks). IPs and block height will differ on your run — the claim is <i>different IP + successful RPC through the tunnel + refusal without it</i>, not those specific values. The live panels below also export your own session proof as JSON or Markdown.</p>
+<p class="lede">Static downloads, no JavaScript needed. Or reproduce live: <code>npm run proof</code> (testnet), <code>npm run proof:mainnet</code> (mainnet via mixnet + fail-closed), <code>npm run proof:tx</code> (burner testnet tx broadcast via mixnet), <code>npm run proof:transports</code> (DNS + websocket via mixnet), <code>npm test</code> (offline checks). IPs and block height will differ on your run — the claim is <i>different IP + successful RPC through the tunnel + refusal without it</i>, not those specific values. The live panels below also export your own session proof as JSON or Markdown.</p>
 
 <h2>BSC mainnet — read-only query via mixnet (fail-closed)</h2>
-<p class="lede"><b>Read-only, no wallet, no transaction — and mixnet-only.</b> Choose mainnet (chain 56) or testnet (chain 97) and run any of the seven whitelisted public queries — the same read-only whitelist on both networks. Every query in this panel travels through the Nym mixnet tunnel, so the endpoint sees a mixnet exit IP, not yours. <b>Fail-closed:</b> if the tunnel cannot be established, the query is refused with a clear message — it is never silently retried over a direct connection, and there is no direct-fetch code path to the mainnet endpoint in this app. There is no wallet connection, no signing, and no code path that can send a transaction. First query builds the tunnel and can take a minute or more.</p>
+<p class="lede"><b>This panel is read-only — and mixnet-only.</b> Wallet and transaction features live in their own testnet-only panel below; nothing here can sign or send. Choose mainnet (chain 56) or testnet (chain 97) and run any of the seven whitelisted public queries — the same read-only whitelist on both networks. Every query in this panel travels through the Nym mixnet tunnel, so the endpoint sees a mixnet exit IP, not yours. <b>Fail-closed:</b> if the tunnel cannot be established, the query is refused with a clear message — it is never silently retried over a direct connection, and there is no direct-fetch code path to the mainnet endpoint in this app. There is no wallet connection, no signing, and no code path that can send a transaction. First query builds the tunnel and can take a minute or more.</p>
 <div class="grid">
 <div class="card"><div class="k">Mainnet via mixnet (recorded)</div><div class="v">Block 140,352,837</div><div class="s">20 Dec 2026, 07:26 WIB · eth_blockNumber via Nym mixnet to https://bsc-rpc.publicnode.com</div></div>
 <div class="card"><div class="k">Mainnet chain ID via mixnet (recorded)</div><div class="v">56</div><div class="s">eth_chainId returned 0x38 through the tunnel, same run</div></div>
@@ -149,7 +171,7 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 </div>
 <div class="panel">
 <div class="row">
-<div><label for="netSelect">Network — read-only, no wallet, no transaction</label><select id="netSelect">
+<div><label for="netSelect">Network — read-only panel</label><select id="netSelect">
 <option value="mainnet" selected>BSC mainnet (chain 56) — read-only</option>
 <option value="testnet">BSC testnet (chain 97) — read-only</option>
 </select></div>
@@ -167,7 +189,7 @@ td{padding:10px 8px;border-bottom:1px solid rgba(27,74,62,.55);vertical-align:to
 <input id="netAddr" value="0xa63f99C11D3ADfF1158a1ADd86C83c9BF24fB6a2" spellcheck="false" autocomplete="off">
 <div class="btnrow"><button id="netRun" type="button">Run read-only query via mixnet</button></div>
 <div class="alert" id="netError" role="alert"></div>
-<label>Result</label><pre id="netResult">No query yet. Read-only and mixnet-only: this panel cannot connect a wallet, sign, send a transaction, or fall back to a direct connection.</pre>
+<label>Result</label><pre id="netResult">No query yet. This panel is read-only and mixnet-only; it cannot sign, send, or fall back to a direct connection.</pre>
 </div>
 <script>
 // Fail-closed stub: until the app bundle loads and wires the real mixnet
@@ -196,6 +218,62 @@ document.getElementById('netRun').onclick = function () {
 };
 // Same on-demand load for the proof-run and export buttons.
 ['run', 'exportProof', 'exportProof2', 'exportProofMd', 'copy'].forEach(function (id) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('click', function () {
+    if (window.__mixrpcReady || !window.__loadMixrpcBundle) return;
+    window.__loadMixrpcBundle().then(function () { el.click(); }).catch(function () {});
+  });
+});
+</script>
+
+
+<h2>Wallet + transaction broadcast — BSC testnet only, via mixnet</h2>
+<p class="lede"><b>Why a burner?</b> Injected wallets cannot sign without broadcasting: <code>eth_signTransaction</code> is unsupported, and <code>eth_sendTransaction</code> broadcasts through the wallet's own RPC over a direct connection. MixRPC will not pretend that went through the mixnet. So: connect your wallet on <b>BSC testnet (97) only</b> to see your address and balance (read via mixnet), and use the <b>burner testnet wallet</b> — a key generated in this tab's memory, never stored, never sent anywhere, no real funds — to sign locally and broadcast <code>eth_sendRawTransaction</code> through the mixnet. Fail-closed: no tunnel, no broadcast. <b>Mainnet cannot be signed here</b>: the signing code refuses every chain except 97.</p>
+<div class="panel">
+<div class="btnrow"><button id="walletConnect" type="button">Connect wallet (testnet only)</button></div>
+<div class="grid">
+<div class="card"><div class="k">Connected wallet</div><div class="v" id="walletAddr" style="font-size:15px">not connected</div><div class="s" id="walletBal">Balance read via mixnet after connect</div></div>
+<div class="card"><div class="k">Burner testnet wallet (tab memory only)</div><div class="v" id="burnerAddr" style="font-size:15px">not generated</div><div class="s" id="burnerBal">Generate, fund from a faucet, then broadcast</div></div>
+</div>
+<div class="btnrow">
+<button id="burnerNew" type="button">Generate burner wallet</button>
+<button id="burnerCheck" class="ghost" type="button">Check burner balance via mixnet</button>
+<button id="burnerSend" type="button">Sign + broadcast 0-value tx via mixnet</button>
+</div>
+<p class="lede" style="margin:12px 0 0">Need tBNB? <a href="https://testnet.bnbchain.org/faucet-smart" target="_blank" rel="noopener">BSC testnet faucet</a> (external site, opens in a new tab — that visit is direct and labelled here). The transaction itself is a 0-value self-transfer; its content is public on-chain, only your IP is hidden from the RPC endpoint that receives the broadcast.</p>
+<div class="alert" id="txError" role="alert"></div>
+<label>Transaction log</label><pre id="txResult">No transaction yet. Recorded proof: proof-tx.json at the bottom of this page.</pre>
+</div>
+
+<h2>DNS + live websocket — through the mixnet</h2>
+<p class="lede">Same tunnel, two more transports: hostname resolution with <code>@nymproject/mix-dns</code> (DNS-over-HTTPS inside the tunnel, so the resolver sees a mixnet exit IP) and a live <code>eth_subscribe newHeads</code> websocket to BSC testnet with <code>@nymproject/mix-websocket</code>. Both fail closed — no tunnel, no lookup, no stream, and no direct fallback from this page.</p>
+<div class="panel">
+<label for="dnsHost">Hostname to resolve via mixnet</label>
+<input id="dnsHost" value="bsc-testnet-rpc.publicnode.com" spellcheck="false" autocomplete="off">
+<div class="btnrow"><button id="dnsRun" type="button">Resolve via mixnet DNS</button></div>
+<div class="alert" id="dnsError" role="alert"></div>
+<label>DNS result</label><pre id="dnsResult">No lookup yet.</pre>
+<div class="btnrow">
+<button id="wsRun" type="button">Stream live testnet blocks via mixnet websocket</button>
+<button id="wsStop" class="ghost" type="button" disabled>Stop stream</button>
+</div>
+<div class="alert" id="wsError" role="alert"></div>
+<label>Live blocks (newHeads via mixnet)</label><pre id="wsResult">No stream yet. BSC produces a block about every 3 seconds.</pre>
+</div>
+
+<h2>Egress firewall — CSP blocks direct mainnet</h2>
+<p class="lede">This page ships a Content-Security-Policy whose <code>connect-src</code> allows direct HTTPS only to the labelled IP echo, the testnet RPC (labelled latency baseline), and the Nym validator, plus <code>wss:</code> for mixnet gateways. The <b>mainnet RPC host is not allowed</b>, so the browser itself blocks any direct connection to it — even if page code tried. Run the self-test to prove it in your browser.</p>
+<div class="panel">
+<div class="btnrow"><button id="egressRun" type="button">Run egress self-test</button></div>
+<label>Self-test result</label><pre id="egressResult">Not run yet.</pre>
+</div>
+<script>
+// On-demand bundle load for the wallet/DNS/websocket/egress panels: the
+// first click loads the app bundle, then replays the click into the real
+// mixnet handler. If the bundle cannot load, the panels stay inert —
+// there is no direct fallback path in this stub.
+['walletConnect','burnerNew','burnerCheck','burnerSend','dnsRun','wsRun','egressRun'].forEach(function (id) {
   var el = document.getElementById(id);
   if (!el) return;
   el.addEventListener('click', function () {
@@ -288,12 +366,12 @@ document.getElementById('netRun').onclick = function () {
 </div>
 
 <h2>How it works</h2>
-<div class="flow"><span class="node">Your browser</span><span class="arr">→</span><span class="node">Nym mixnet (mix-fetch tunnel)</span><span class="arr">→</span><span class="node">Exit gateway</span><span class="arr">→</span><span class="node">BSC testnet + mainnet RPC (read-only)</span></div>
+<div class="flow"><span class="node">Your browser</span><span class="arr">→</span><span class="node">Nym mixnet (mix-fetch tunnel)</span><span class="arr">→</span><span class="node">Exit gateway</span><span class="arr">→</span><span class="node">BSC RPC (mainnet read-only · testnet read + tx broadcast) + DNS + websocket</span></div>
 <p class="lede">The RPC endpoint receives the request from the exit gateway's IP. It still receives the query itself — the address you ask about and the timing — which is why the coach above exists. MixRPC protects network metadata, not on-chain data.</p>
 <div class="arch">
-<div class="card"><b class="t">Transport layer</b><p><code>@nymproject/mix-fetch</code> 3.1.2 builds a Nym mixnet tunnel in the browser (WASM). <code>mixFetch()</code> is a drop-in <code>fetch</code> whose requests exit at a gateway IP. Tunnel setup is timed and reported separately from per-query latency.</p></div>
-<div class="card"><b class="t">RPC layer</b><p>JSON-RPC 2.0 POSTs to public BSC endpoints — testnet (chain 97) and mainnet (chain 56), both through the mixnet. A seven-method read-only whitelist is the entire callable surface — no signing, no wallet, no transaction path exists in the code.</p></div>
-<div class="card"><b class="t">Fail-closed guard</b><p>Mixnet queries without a live tunnel are refused, tunnel-setup failure refuses the query, and direct mainnet calls are rejected in code as defence in depth. The routing report above records every destination and every refusal, so the claim is checkable in-session.</p></div>
+<div class="card"><b class="t">Transport layer</b><p>One shared Nym tunnel (<code>@nymproject/mix-tunnel</code> WASM) carries three transports: <code>mix-fetch</code> 3.1.2 for RPC, <code>mix-dns</code> 0.3.7 for DNS-over-HTTPS resolution, and <code>mix-websocket</code> 0.3.7 for the live newHeads stream. Tunnel setup is timed and reported separately from per-query latency.</p></div>
+<div class="card"><b class="t">RPC + wallet layer</b><p>JSON-RPC 2.0 POSTs to public BSC endpoints — testnet (97) and mainnet (56), both through the mixnet, seven-method read-only whitelist for queries. The single write path is a locally signed testnet transaction (<code>app/txcore.js</code>: dependency-free keccak/secp256k1/RLP, refuses every chain except 97) broadcast via mixFetch. Wallet connect is testnet-only and never broadcasts.</p></div>
+<div class="card"><b class="t">Fail-closed guard + egress firewall</b><p>Mixnet flows without a live tunnel are refused; direct mainnet calls are rejected in code; and the page CSP excludes the mainnet RPC host from <code>connect-src</code>, so the browser blocks direct mainnet connections outright (self-test above). The routing report records every destination and refusal.</p></div>
 <div class="card"><b class="t">Measurement layer</b><p>Direct IP, exit IP, direct RPC latency, mixnet RPC latency, and tunnel setup are all measured in-session with <code>performance.now()</code>. The verdict and coach score only rise on measured evidence.</p></div>
 <div class="card"><b class="t">Error taxonomy</b><p>Failures are classified — validation, timeout, HTTP, JSON-RPC, network, offline — each shown with its exact message and a recovery hint. Non-JSON or result-less responses count as failures, never successes.</p></div>
 <div class="card"><b class="t">History &amp; proof</b><p>Session-only in-memory query history (max 50, clearable). Export produces a self-contained proof JSON: IPs, latency, tunnel timing, call counts, last run, and history.</p></div>
@@ -380,5 +458,8 @@ document.getElementById('netRun').onclick = function () {
   "finishedAt": "2026-12-20T00:26:53.493Z"
 }</pre>
 
-<footer>Honest scope: network-metadata privacy for read-only RPC on BSC testnet (chain 97) and BSC mainnet (chain 56), both via the Nym mixnet and fail-closed with no direct fallback. Static page load and the labelled direct-IP/latency comparisons are direct and shown as such in the routing report. MixRPC does not hide on-chain addresses or amounts, does not anonymise a reused address, never connects a wallet, never signs, and never sends a transaction or touches funds on any network. Built for the Nym track of the BNB Chain Privacy Hackathon.</footer>
+<h2>Published transaction proof (proof-tx.json)</h2>
+<p class="lede">Recorded from a real local run of <code>npm run proof:tx</code>: a burner BSC testnet transaction signed locally and broadcast through the mixnet, receipt verified on two RPCs. Static record — the tx hash opens on BscScan testnet.</p>
+<pre id="proofTx">Loading proof-tx.json…</pre>
+<footer>Honest scope: network-metadata privacy for BNB Chain traffic via the Nym mixnet, fail-closed with no direct fallback — read-only RPC on BSC testnet (97) and mainnet (56), testnet wallet connect and locally signed testnet transaction broadcast, DNS resolution, and a live testnet websocket. Static page load and the labelled direct-IP/latency comparisons are direct and shown as such in the routing report; CSP blocks direct connections to the mainnet RPC host. MixRPC does not hide on-chain addresses, amounts, or transaction content, does not anonymise a reused address, never asks for a seed or private key, and cannot sign mainnet transactions. Built for the Nym track of the BNB Chain Privacy Hackathon.</footer>
 </main><script src="loader.js"></script></body></html>

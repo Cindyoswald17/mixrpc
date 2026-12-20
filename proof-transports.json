@@ -1,0 +1,30 @@
+{
+  "kind": "recorded-static-proof",
+  "note": "Measured live when this script ran, then recorded.",
+  "startedAt": "2026-12-20T05:52:42.925Z",
+  "mode": "DNS (mix-dns) + websocket newHeads (mix-websocket) via Nym mixnet, fail-closed",
+  "directIp": "104.29.194.34",
+  "tunnelSetupMs": 22715,
+  "dns": {
+    "hostname": "bsc-testnet-rpc.publicnode.com",
+    "resolvedIp": "172.66.150.162",
+    "ms": 8606,
+    "transport": "Nym mixnet (mix-dns, DNS-over-HTTPS inside tunnel)"
+  },
+  "websocket": {
+    "url": "wss://bsc-testnet-rpc.publicnode.com",
+    "transport": "Nym mixnet (mix-websocket)",
+    "blocks": [
+      {
+        "number": 149524305,
+        "hash": "0x4d7708f76cf785247854e3aeb0ccdf87a08707f6cf733ea679515ce608406f0d"
+      },
+      {
+        "number": 149524306,
+        "hash": "0xb7cb5b74397ad09a64965f42338d1e5418be8255fee76f2a17e89dbf3ffbb1f0"
+      }
+    ],
+    "subscriptionId": "0xc8609b256e60c9ad564e4480e9740830"
+  },
+  "finishedAt": "2026-12-20T05:53:18.655Z"
+}

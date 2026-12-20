@@ -1,7 +1,7 @@
 {
   "name": "mixrpc",
-  "version": "3.1.0",
-  "description": "Read-only BNB Smart Chain RPC (testnet 97 + mainnet 56) routed through the Nym mixnet (mix-fetch), fail-closed with no direct fallback, so the RPC provider sees a mixnet exit IP, not yours.",
+  "version": "4.0.0",
+  "description": "BNB Chain RPC through the Nym mixnet, fail-closed: read-only testnet (97) + mainnet (56), testnet wallet with locally signed tx broadcast via mixnet, DNS + live websocket over mixnet, CSP egress firewall.",
   "main": "index.js",
   "scripts": {
     "proof": "node scripts/proof.mjs",
@@ -9,7 +9,9 @@
     "serve": "python3 -m http.server 8000",
     "test": "node scripts/test.mjs",
     "proof:mainnet": "node scripts/proof-mainnet.mjs",
-    "proof:assets": "node scripts/make-proof-assets.mjs"
+    "proof:assets": "node scripts/make-proof-assets.mjs",
+    "proof:tx": "node scripts/proof-tx.mjs",
+    "proof:transports": "node scripts/proof-transports.mjs"
   },
   "keywords": [
     "nym",
@@ -23,7 +25,9 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@nymproject/mix-dns": "^0.3.7",
     "@nymproject/mix-fetch": "^3.1.2",
+    "@nymproject/mix-websocket": "^0.3.7",
     "esbuild": "^0.28.2"
   },
   "type": "module"

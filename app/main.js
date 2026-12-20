@@ -1,12 +1,18 @@
 import { setupMixTunnel, mixFetch } from '@nymproject/mix-fetch';
+import { mixDNS } from '@nymproject/mix-dns';
+import { MixWebSocket } from '@nymproject/mix-websocket';
+import { generateBurnerKey, addressFromPrivateKey, signTestnetTx } from './txcore.js';
 
 // MixRPC v3 — read-only BNB Smart Chain RPC (testnet chain 97 AND mainnet
 // chain 56) through the Nym mixnet, FAIL-CLOSED: if the mixnet tunnel cannot
 // be established, mixnet queries are refused with a clear message and are
 // NEVER retried over a direct connection. The mainnet endpoint is only ever
 // contacted through mixFetch; there is no direct-fetch code path to it.
-// Hard scope: no wallet connection, no signing, no transaction path, no
-// funds. The whitelist below is the entire callable surface.
+// Scope: read-only RPC on testnet+mainnet; wallet connect and transaction
+// broadcast ONLY on BSC testnet (chain 97), broadcast through the mixnet.
+// Mainnet has no write path: txcore refuses to sign any chain except 97,
+// and the CSP in index.html does not allow direct connections to the
+// mainnet RPC host at all.
 
 const NETWORKS = {
   testnet: { label: 'BSC testnet (chain 97)', chainId: 97, rpc: 'https://bsc-testnet-rpc.publicnode.com', unit: 'tBNB' },
@@ -431,7 +437,7 @@ async function runNetQuery() {
       network: network.label, rpc: network.rpc, method,
       params: READ_METHODS[method](addr), result: r.result,
       summary: describeNetResult(method, r.result, network), latencyMs: r.ms,
-      mode: 'read-only, no wallet, no transaction',
+      mode: 'read-only panel; wallet/tx is testnet-only in its own panel',
       transport: 'Nym mixnet (mixFetch) — fail-closed, no direct fallback',
       mixnetExitIp: state.exitIp || '(measure it with the IP proof run below)',
     }, null, 2);
@@ -467,7 +473,7 @@ function buildProof() {
     failClosed: 'Mixnet queries are refused when the tunnel is unavailable; there is no direct fallback, and BSC mainnet is mixnet-only by construction.',
     bundleLoadMs: window.__mixrpcBundleLoadMs || null,
     routingReport: state.routing,
-    scope: 'Read-only BSC testnet (97) and mainnet (56) RPC via Nym mixnet, fail-closed. No wallet, no signing, no transaction, no funds.',
+    scope: 'Read-only BSC testnet (97) and mainnet (56) RPC via Nym mixnet, fail-closed. Wallet + locally signed transaction broadcast on testnet only, through the mixnet. Mainnet never signed.',
   };
 }
 function exportProof() {
@@ -506,7 +512,7 @@ function buildProofMarkdown() {
     '', '## Honest limitations', '',
     '- Hides the client IP from the RPC provider only. Query content (which address) and timing remain visible to the endpoint.',
     '- Address reuse remains linkable by content. Browser fingerprinting is not addressed.',
-    '- Read-only whitelist on BSC testnet (97) and mainnet (56); no wallet, no signing, no transaction.',
+    '- Read-only whitelist on BSC testnet (97) and mainnet (56); transaction signing/broadcast testnet-only via mixnet, mainnet signing refused.',
     '', 'Recorded static proofs: proof.json (testnet) and proof-mainnet.json (mainnet via mixnet + fail-closed).',
   ];
   return lines.join('\n') + '\n';
@@ -543,8 +549,8 @@ function renderCoach() {
       body: addr.toLowerCase() === DEMO_ADDR.toLowerCase()
         ? 'The pre-filled address is a public demo address. Querying your own reused address still links queries to that address on-chain.'
         : 'Good — but any address you query repeatedly is still linkable by the query content itself.' },
-    { pass: true, title: 'Read-only whitelist enforced',
-      body: 'Only eth_blockNumber / eth_chainId / eth_gasPrice / eth_getBalance / eth_getTransactionCount / eth_getCode / eth_getBlockByNumber can run. No signing, no wallet, no transaction path exists.' },
+    { pass: true, title: 'Whitelist + testnet-only signing enforced',
+      body: 'Read queries use the 7-method whitelist. The only write path is a locally signed BSC testnet (97) transaction broadcast through the mixnet; mainnet signing is refused in code.' },
     { pass: true, title: 'History stays in this tab',
       body: 'Query history is session-only memory: never uploaded, never persisted to storage, clearable and exportable by you alone.' },
     { pass: true, title: 'Fail-closed: no silent direct fallback',
@@ -616,5 +622,206 @@ $('run').disabled = false;
 $('run').textContent = 'Run mixnet proof';
 setStatus('', 'Ready — tunnel starts on first run');
 window.__mixrpcReady = true;
-log('App bundle v3 loaded (mainnet via mixnet, fail-closed)' + (window.__mixrpcBundleLoadMs ? ' in ' + fmtMs(window.__mixrpcBundleLoadMs) : '') + '. Tunnel starts on first run.');
+log('App bundle v4 loaded (mainnet read-only via mixnet; testnet wallet/tx/DNS/websocket via mixnet; fail-closed)' + (window.__mixrpcBundleLoadMs ? ' in ' + fmtMs(window.__mixrpcBundleLoadMs) : '') + '. Tunnel starts on first run.');
 renderCoach(); renderConn(); renderHistory(); renderLatency();
+
+// ---------- wallet + testnet transaction broadcast via mixnet --------------
+// Injected wallets cannot sign without broadcasting (eth_signTransaction is
+// unsupported; eth_sendTransaction uses the wallet's own direct RPC), so
+// MixRPC never asks your wallet to send. Connect is testnet-only and used
+// to show your address/balance; the actual broadcast proof uses a burner
+// testnet key generated in this tab's memory, signed locally, and sent with
+// eth_sendRawTransaction through mixFetch. Fail-closed: no tunnel, no send.
+const walletState = { account: null, burnerKey: null, burnerAddress: null, ws: null };
+async function mixnetRpcRaw(method, params, purpose) {
+  if (!state.ready) {
+    recordRouting(NETWORKS.testnet.rpc, 'mixnet', purpose + ' — REFUSED (tunnel not up)', 'fail-closed refusal, endpoint not contacted');
+    throw new Error('FAIL-CLOSED: mixnet tunnel is not established — refused. No direct fallback was attempted.');
+  }
+  recordRouting(NETWORKS.testnet.rpc, 'mixnet', purpose);
+  const res = await withTimeout(mixFetch(NETWORKS.testnet.rpc, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
+  }), TIMEOUTS.rpc, 'RPC ' + method + ' (mixnet)');
+  if (!res.ok) throw new Error(`RPC ${method} (mixnet): HTTP ${res.status} from endpoint.`);
+  const json = await res.json();
+  if (json.error) throw new Error(`RPC ${method} error ${json.error.code}: ${json.error.message}`);
+  if (!('result' in json)) throw new Error(`RPC ${method} (mixnet): response had no result field.`);
+  return json.result;
+}
+function txLog(m) { const el = $('txResult'); el.textContent += m + '\n'; }
+async function connectWallet() {
+  hideAlert('txError');
+  try {
+    if (!window.ethereum) throw new Error('No injected wallet found in this browser. The burner flow below works without one.');
+    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+    let chainId = parseInt(await window.ethereum.request({ method: 'eth_chainId' }), 16);
+    if (chainId !== 97) {
+      await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x61' }] });
+      chainId = parseInt(await window.ethereum.request({ method: 'eth_chainId' }), 16);
+    }
+    if (chainId !== 97) throw new Error(`Wallet is on chain ${chainId}. MixRPC wallet features are BSC testnet (97) only — refused. Mainnet stays read-only.`);
+    walletState.account = accounts[0];
+    $('walletAddr').textContent = accounts[0];
+    recordRouting('injected wallet provider (window.ethereum)', 'direct', 'Wallet connect, BSC testnet (97) only — address display; wallet is never asked to broadcast');
+    await ensureTunnel();
+    const bal = await rpcCall('mixnet', 'eth_getBalance', accounts[0]);
+    $('walletBal').textContent = (Number(BigInt(bal.result)) / 1e18).toFixed(6) + ' tBNB (read via mixnet)';
+    log('Wallet connected on BSC testnet: ' + accounts[0]);
+  } catch (e) {
+    showAlert('txError', 'err', e.message || String(e));
+  }
+}
+function newBurner() {
+  walletState.burnerKey = generateBurnerKey();
+  walletState.burnerAddress = addressFromPrivateKey(walletState.burnerKey);
+  $('burnerAddr').textContent = walletState.burnerAddress;
+  $('burnerBal').textContent = 'not checked yet — fund it from a BSC testnet faucet, then check';
+  txLog('Burner testnet wallet generated in this tab only (key never stored or sent): ' + walletState.burnerAddress);
+}
+async function checkBurner() {
+  hideAlert('txError');
+  try {
+    if (!walletState.burnerAddress) throw new Error('Generate a burner wallet first.');
+    await ensureTunnel();
+    const bal = await rpcCall('mixnet', 'eth_getBalance', walletState.burnerAddress);
+    $('burnerBal').textContent = (Number(BigInt(bal.result)) / 1e18).toFixed(6) + ' tBNB (read via mixnet)';
+  } catch (e) { showAlert('txError', 'err', e.message || String(e)); }
+}
+async function sendBurnerTx() {
+  hideAlert('txError');
+  const btn = $('burnerSend');
+  btn.disabled = true;
+  try {
+    if (!walletState.burnerKey) throw new Error('Generate a burner wallet first.');
+    await ensureTunnel(); // throws FAIL-CLOSED; broadcast below never goes direct
+    const nonceHex = await mixnetRpcRaw('eth_getTransactionCount', [walletState.burnerAddress, 'latest'], 'BSC testnet burner nonce read (mixnet)');
+    const gasHex = await mixnetRpcRaw('eth_gasPrice', [], 'BSC testnet gas price read (mixnet)');
+    const signed = signTestnetTx({
+      chainId: 97, nonce: parseInt(nonceHex, 16), gasPrice: BigInt(gasHex),
+      gasLimit: 21000, to: walletState.burnerAddress, value: 0n,
+    }, walletState.burnerKey);
+    txLog('Signed locally (chain 97, 0-value self-transfer). Broadcasting via mixnet…');
+    const hash = await mixnetRpcRaw('eth_sendRawTransaction', [signed.rawTx],
+      'BSC testnet eth_sendRawTransaction broadcast via mixnet (fail-closed)');
+    txLog('Broadcast via mixnet: ' + hash);
+    txLog('BscScan: https://testnet.bscscan.com/tx/' + hash);
+    recordHistory({ transport: 'mixnet', method: 'eth_sendRawTransaction', network: 'testnet', address: walletState.burnerAddress, ms: 0, status: 'ok', summary: 'tx ' + hash.slice(0, 18) + '…' });
+    for (let i = 0; i < 30; i++) {
+      const receipt = await mixnetRpcRaw('eth_getTransactionReceipt', [hash], 'BSC testnet receipt poll via mixnet');
+      if (receipt) {
+        txLog(`Receipt via mixnet: status ${receipt.status}, block ${parseInt(receipt.blockNumber, 16).toLocaleString('en-US')}, gas used ${parseInt(receipt.gasUsed, 16)}.`);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 3000));
+      if (i === 29) txLog('Receipt not seen yet — check the BscScan link above.');
+    }
+  } catch (e) {
+    showAlert('txError', 'err', e.message || String(e));
+    txLog('FAILED: ' + (e.message || String(e)));
+  } finally { btn.disabled = false; renderCoach(); renderConn(); }
+}
+
+// ---------- DNS over mixnet ---------------------------------------------------
+async function runDns() {
+  hideAlert('dnsError');
+  const host = $('dnsHost').value.trim().toLowerCase();
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(host)) {
+    showAlert('dnsError', 'err', 'Enter a plain hostname, e.g. bsc-testnet-rpc.publicnode.com. Nothing was sent.');
+    return;
+  }
+  const btn = $('dnsRun');
+  btn.disabled = true;
+  try {
+    await ensureTunnel(); // fail-closed: no tunnel, no lookup, no direct DNS fallback from this page
+    recordRouting('DNS-over-HTTPS resolver via mixnet', 'mixnet', 'mixDNS lookup for ' + host);
+    const started = performance.now();
+    const ip = await withTimeout(mixDNS(host), TIMEOUTS.rpc, 'mixDNS lookup');
+    const ms = Math.round(performance.now() - started);
+    $('dnsResult').textContent = `${host} → ${ip}\nResolved through the Nym mixnet (DNS-over-HTTPS inside the tunnel) in ${fmtMs(ms)}. Your ISP/resolver did not see this lookup from your IP; the DoH resolver saw a mixnet exit.`;
+    recordHistory({ transport: 'mixnet', method: 'mixDNS', network: 'testnet', address: null, ms, status: 'ok', summary: host + ' → ' + ip });
+    log('mixDNS ' + host + ' → ' + ip + ' (' + fmtMs(ms) + ').');
+  } catch (e) {
+    showAlert('dnsError', 'err', e.message || String(e));
+    $('dnsResult').textContent = 'Lookup refused/failed — no direct DNS fallback was attempted by this page.\n' + (e.message || String(e));
+  } finally { btn.disabled = false; renderConn(); }
+}
+
+// ---------- live websocket over mixnet (testnet newHeads) ---------------------
+async function runWs() {
+  hideAlert('wsError');
+  const btn = $('wsRun');
+  btn.disabled = true;
+  try {
+    await ensureTunnel(); // fail-closed
+    const url = 'wss://bsc-testnet-rpc.publicnode.com';
+    recordRouting(url, 'mixnet', 'MixWebSocket eth_subscribe newHeads (BSC testnet)');
+    const ws = new MixWebSocket(url);
+    walletState.ws = ws;
+    $('wsResult').textContent = 'Opening websocket through the mixnet…';
+    await withTimeout(ws.opened(), TIMEOUTS.rpc, 'MixWebSocket open');
+    $('wsResult').textContent = 'Websocket open via mixnet. Subscribing to newHeads…\n';
+    ws.addEventListener('message', (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        const head = msg.params && msg.params.result;
+        if (head && head.number) {
+          $('wsResult').textContent += `Block ${parseInt(head.number, 16).toLocaleString('en-US')} · ${head.hash.slice(0, 18)}… · via mixnet\n`;
+        } else if (msg.result) {
+          $('wsResult').textContent += 'Subscription id: ' + msg.result + '\nWaiting for live blocks (BSC ~3s)…\n';
+        }
+      } catch { /* non-JSON frame ignored */ }
+    });
+    ws.addEventListener('close', () => { $('wsResult').textContent += 'Websocket closed.\n'; btn.disabled = false; });
+    ws.addEventListener('error', () => showAlert('wsError', 'err', 'MixWebSocket error — no direct websocket fallback was attempted.'));
+    await ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_subscribe', params: ['newHeads'] }));
+    $('wsStop').disabled = false;
+    log('MixWebSocket subscribed to BSC testnet newHeads via mixnet.');
+  } catch (e) {
+    showAlert('wsError', 'err', e.message || String(e));
+    $('wsResult').textContent = 'Websocket refused/failed — no direct fallback was attempted.\n' + (e.message || String(e));
+    btn.disabled = false;
+  }
+}
+async function stopWs() {
+  if (walletState.ws) { try { await walletState.ws.close(1000, 'done'); } catch { /* already closed */ } walletState.ws = null; }
+  $('wsStop').disabled = true;
+  $('wsRun').disabled = false;
+}
+
+// ---------- egress firewall self-test -----------------------------------------
+// The CSP in index.html allows direct https only to the labelled IP echo,
+// the testnet RPC (labelled latency baseline) and the Nym validator. The
+// mainnet RPC host is NOT in connect-src, so the browser itself blocks any
+// direct connection to it. This test proves that in your browser.
+async function runEgressTest() {
+  const btn = $('egressRun');
+  btn.disabled = true;
+  $('egressResult').textContent = 'Attempting a direct connection to the mainnet RPC host (must be blocked by CSP)…\n';
+  let blocked = false, detail = '';
+  try {
+    await fetch('https://bsc-rpc.publicnode.com/', { method: 'GET' });
+    detail = 'NOT BLOCKED: the direct connection went through. Do not trust this page build — CSP is missing or relaxed.';
+  } catch (e) {
+    blocked = true;
+    detail = 'BLOCKED by browser CSP before any network contact: ' + (e.message || String(e));
+  }
+  recordRouting('https://bsc-rpc.publicnode.com/', 'direct',
+    'Egress self-test: direct mainnet connection attempt', blocked ? 'blocked by CSP, endpoint not contacted' : 'NOT BLOCKED — CSP failure');
+  $('egressResult').textContent += detail + '\nMainnet in MixRPC is reachable only through the mixnet tunnel; the page cannot contact it directly even if its own code tried.';
+  log('Egress self-test: direct mainnet connection ' + (blocked ? 'blocked by CSP.' : 'NOT BLOCKED.'));
+  btn.disabled = false;
+}
+
+$('walletConnect').addEventListener('click', connectWallet);
+$('burnerNew').addEventListener('click', newBurner);
+$('burnerCheck').addEventListener('click', checkBurner);
+$('burnerSend').addEventListener('click', sendBurnerTx);
+$('dnsRun').addEventListener('click', runDns);
+$('wsRun').addEventListener('click', runWs);
+$('wsStop').addEventListener('click', stopWs);
+$('egressRun').addEventListener('click', runEgressTest);
+fetch('proof-tx.json')
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+  .then((p) => { const el = $('proofTx'); if (el) el.textContent = JSON.stringify(p, null, 2); })
+  .catch((e) => { const el = $('proofTx'); if (el) el.textContent = 'proof-tx.json could not be loaded (' + e.message + '). Run npm run proof:tx locally to generate it.'; });

@@ -11,11 +11,14 @@ const index = read('index.html');
 let pass = 0, fail = 0;
 const check = (name, cond) => { cond ? pass++ : fail++; console.log((cond ? 'PASS' : 'FAIL') + ' ' + name); };
 
-// 1. No signing / sending surface anywhere in app code.
-for (const bad of ['eth_sendTransaction', 'eth_sendRawTransaction', 'personal_sign',
-  'eth_sign', 'signTypedData', 'requestAccounts', 'wallet_switchEthereumChain']) {
-  check('no ' + bad, !main.includes(bad) && !index.includes(bad));
+// 1. Wallet is never asked to send/sign; broadcast is raw-tx via mixnet only.
+for (const bad of ['eth_sendTransaction', 'personal_sign', 'eth_signTypedData', 'signTypedData']) {
+  // Mentions in explanatory comments are fine; invocation is not.
+  check('no invocation of ' + bad,
+    !new RegExp("method:\\s*['\"]" + bad).test(main) && !main.includes("request({ method: '" + bad));
 }
+check('raw broadcast via mixnet helper', main.includes("mixnetRpcRaw('eth_sendRawTransaction'"));
+check('wallet connect testnet-only guard', main.includes('chainId !== 97') && main.includes("'0x61'"));
 // 2. Whitelist contains exactly the seven read methods.
 const wl = main.match(/const READ_METHODS = \{([\s\S]*?)\};/)[1];
 const methods = [...wl.matchAll(/^\s{2}(eth_\w+):/gm)].map((m) => m[1]);
@@ -23,7 +26,8 @@ check('whitelist = 7 read methods', methods.length === 7 &&
   methods.every((m) => ['eth_blockNumber','eth_chainId','eth_gasPrice','eth_getBalance',
     'eth_getTransactionCount','eth_getCode','eth_getBlockByNumber'].includes(m)));
 // 3. Every preset method is whitelisted; presets are mixnet-only.
-const presetMethods = [...main.matchAll(/method: '(eth_\w+)'/g)].map((m) => m[1]);
+const presetBlock = main.match(/const PRESETS = \[([\s\S]*?)\];/)[1];
+const presetMethods = [...presetBlock.matchAll(/method: '(eth_\w+)'/g)].map((m) => m[1]);
 check('all preset methods whitelisted', presetMethods.length >= 7 &&
   presetMethods.every((m) => methods.includes(m)));
 check('presets run via mixnet only', main.includes("rpcCall('mixnet', preset.method"));
@@ -118,7 +122,51 @@ if (existsSync(new URL('proof-report.json', root))) {
   check('report: not-hidden stated', rep.notHidden.length >= 4);
 }
 check('README embeds proof.svg', read('README.md').includes('proof.svg'));
-check('no direct fetch to mainnet anywhere', ![main, index, loader].some((t) => /fetch\([^)]*bsc-rpc\.publicnode/.test(t)));
+check('no direct fetch to mainnet anywhere except egress self-test',
+  ![index, loader].some((t) => /fetch\([^)]*bsc-rpc\.publicnode/.test(t)) &&
+  (main.match(/fetch\('https:\/\/bsc-rpc\.publicnode\.com\/'/g) || []).length === 1 &&
+  main.includes('Egress self-test'));
+
+// 10. Wallet/tx/DNS/websocket/CSP (v4).
+const txcore = read('app/txcore.js');
+check('txcore refuses non-97 signing', txcore.includes('chainId !== TESTNET_CHAIN_ID'));
+check('mix-dns wired', main.includes("from '@nymproject/mix-dns'") && main.includes('mixDNS(host)'));
+check('mix-websocket wired', main.includes("from '@nymproject/mix-websocket'") && main.includes('new MixWebSocket'));
+check('newHeads subscribe', main.includes("'eth_subscribe'") && main.includes("'newHeads'"));
+const csp = (index.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
+check('CSP present with connect-src', csp.includes('connect-src'));
+check('CSP excludes mainnet RPC host', !csp.includes('bsc-rpc.publicnode.com'));
+check('CSP allows wss gateways + validator', csp.includes('wss:') && csp.includes('validator.nymtech.net'));
+for (const id of ['walletConnect','walletAddr','walletBal','burnerNew','burnerAddr','burnerBal',
+  'burnerCheck','burnerSend','txError','txResult','dnsHost','dnsRun','dnsError','dnsResult',
+  'wsRun','wsStop','wsError','wsResult','egressRun','egressResult','proofTx']) {
+  check('index has #' + id, index.includes('id="' + id + '"'));
+}
+if (existsSync(new URL('proof-tx.json', root))) {
+  const pt = JSON.parse(read('proof-tx.json'));
+  check('tx proof: receipt ok + verified 2 RPC', pt.receipt && pt.receipt.status === '0x1' &&
+    pt.verify_rpc1 === true && pt.verify_rpc2 === true);
+  check('tx proof: chain 97 + bscscan link', pt.tx && pt.tx.chainId === 97 &&
+    pt.bscscanUrl === 'https://testnet.bscscan.com/tx/' + pt.txHash);
+  check('tx proof: IPs differ, mainnet untouched', pt.directIp !== pt.mixExitIp && pt.mainnetTouched === false);
+} else check('proof-tx.json present', false);
+
+// 11. txcore known-answer vectors (keccak, address, mainnet refusal).
+const core = await import(new URL('app/txcore.js', root));
+check('keccak256 empty vector', core.bytesToHex(core.keccak256(new Uint8Array(0))) ===
+  '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470');
+const one = new Uint8Array(32); one[31] = 1;
+check('address from privkey 1', core.addressFromPrivateKey(one) ===
+  '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf');
+let refused56 = false;
+try {
+  core.signTestnetTx({ chainId: 56, nonce: 0, gasPrice: 1n, gasLimit: 21000,
+    to: '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf', value: 0n }, one);
+} catch { refused56 = true; }
+check('signing chain 56 refused', refused56);
+const signed97 = core.signTestnetTx({ chainId: 97, nonce: 0, gasPrice: 1000000000n,
+  gasLimit: 21000, to: '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf', value: 0n }, one);
+check('signing chain 97 v=229/230', signed97.v === 229 || signed97.v === 230);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

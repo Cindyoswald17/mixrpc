@@ -23,9 +23,16 @@ E reproduce/download).
 readable with no JavaScript and no tunnel. Recorded values, not a live
 measurement. Downloadable evidence: [`proof-report.json`](proof-report.json),
 [`proof-report.md`](proof-report.md), [`proof-mainnet.json`](proof-mainnet.json),
-[`proof.json`](proof.json).*
-No wallet connection, no signing, no funds — by design there is no
-code path that can send a transaction. The demo page carries static
+[`proof.json`](proof.json), [`proof-tx.json`](proof-tx.json), [`proof-transports.json`](proof-transports.json).*
+Wallet connect and transaction broadcast exist on **BSC testnet only**:
+injected wallets cannot sign without broadcasting over their own direct
+RPC, so MixRPC generates a burner testnet key in tab memory, signs locally
+(`app/txcore.js`, dependency-free keccak/secp256k1/RLP, refuses every chain
+except 97), and broadcasts `eth_sendRawTransaction` through the mixnet.
+Mainnet stays read-only, and the page CSP blocks direct connections to the
+mainnet RPC host. DNS resolution (`@nymproject/mix-dns`) and a live
+`newHeads` websocket (`@nymproject/mix-websocket`) run through the same
+tunnel. The demo page carries static
 recorded-proof snapshots (`proof.json`, testnet, 17 Dec 2026;
 `proof-mainnet.json`, mainnet via mixnet + fail-closed demonstration,
 20 Dec 2026) and a **BSC mainnet read-only query panel** (chain 56; testnet
@@ -179,7 +186,7 @@ honest win.
 - **No browser-fingerprint protection**, and the direct-IP comparison call
   intentionally reveals your IP to the IP echo service so you can verify the
   difference yourself.
-- **Read-only everywhere, fail-closed.** BSC testnet (chain 97) and BSC
+- **Mainnet read-only, testnet write via mixnet, fail-closed.** BSC testnet (chain 97) and BSC
   mainnet (chain 56) public reads only, both through the mixnet. If the
   tunnel fails, queries are refused — never silently retried direct.
   Whitelisted read methods only. No wallet, no signing, no transaction, no

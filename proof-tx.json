@@ -1,0 +1,67 @@
+{
+  "kind": "recorded-static-proof",
+  "note": "Measured live when this script ran, then recorded. The burner key was generated in memory for this run only and discarded; it is not in this file.",
+  "startedAt": "2026-12-20T05:31:11.893Z",
+  "testnetRpc": "https://bsc-testnet-rpc.publicnode.com",
+  "testnetChainId": 97,
+  "mode": "testnet burner wallet, locally signed, broadcast via Nym mixnet (eth_sendRawTransaction via mixFetch), fail-closed. Mainnet read-only, never signed.",
+  "directIp": "104.29.193.195",
+  "burnerAddress": "0xb68eac7919c605aa083723cd2185ff492ceb1f0c",
+  "fundingAddress": "0xa63f99c11d3adff1158a1add86c83c9bf24fb6a2",
+  "fundingTxHash": "0x97c9536944e75d970faafb0507e70c6d019ed450b56a544eca243178dcd9e039",
+  "fundingTransport": "direct (funding step only — not part of the mixnet claim)",
+  "fundingBlock": 149521368,
+  "tunnelSetupMs": 11555,
+  "mixExitIp": "128.127.180.172",
+  "ipProofHolds": true,
+  "txHash": "0x320bd466ddb4ba35a8a56f7fa64235f31c30539c1e7201ed74f741062e534b50",
+  "tx": {
+    "from": "0xb68eac7919c605aa083723cd2185ff492ceb1f0c",
+    "to": "0xb68eac7919c605aa083723cd2185ff492ceb1f0c",
+    "valueWei": "0",
+    "nonce": 0,
+    "gasPriceWei": "100000000",
+    "gasLimit": 21000,
+    "chainId": 97
+  },
+  "broadcastTransport": "Nym mixnet (mixFetch) only — endpoint saw the mixnet exit IP above, not the direct IP",
+  "bscscanUrl": "https://testnet.bscscan.com/tx/0x320bd466ddb4ba35a8a56f7fa64235f31c30539c1e7201ed74f741062e534b50",
+  "receipt": {
+    "status": "0x1",
+    "blockNumber": 149521442,
+    "gasUsed": 21000,
+    "from": "0xb68eac7919c605aa083723cd2185ff492ceb1f0c",
+    "to": "0xb68eac7919c605aa083723cd2185ff492ceb1f0c"
+  },
+  "verify_rpc1": true,
+  "verify_rpc2": true,
+  "routingReport": [
+    {
+      "destination": "https://api.ipify.org?format=json",
+      "transport": "direct",
+      "purpose": "direct-IP comparison (intentional, labelled)"
+    },
+    {
+      "destination": "https://bsc-testnet-rpc.publicnode.com",
+      "transport": "direct",
+      "purpose": "funding transfer to burner (labelled, not part of mixnet claim)"
+    },
+    {
+      "destination": "https://api.ipify.org?format=json",
+      "transport": "mixnet",
+      "purpose": "mixnet exit-IP measurement"
+    },
+    {
+      "destination": "https://bsc-testnet-rpc.publicnode.com",
+      "transport": "mixnet",
+      "purpose": "burner nonce/gasPrice reads, eth_sendRawTransaction broadcast, receipt polling (chain 97)"
+    },
+    {
+      "destination": "Nym mixnet infrastructure (gateways/mix nodes chosen by @nymproject/mix-fetch SDK)",
+      "transport": "mixnet tunnel setup",
+      "purpose": "tunnel establishment"
+    }
+  ],
+  "mainnetTouched": false,
+  "finishedAt": "2026-12-20T05:31:54.070Z"
+}
